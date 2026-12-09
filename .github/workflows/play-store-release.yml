@@ -87,6 +87,7 @@ jobs:
           npx cap add android
           node scripts/configure-android.mjs
           npx capacitor-assets generate --android --iconBackgroundColor '#0F172A' --splashBackgroundColor '#0F172A' || true
+          node scripts/configure-android.mjs --verify-icons
           npx cap sync android
 
       - name: Resolve Android Package ID and Secrets
