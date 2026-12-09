@@ -1,0 +1,6 @@
+{
+  "name": "VoltLog",
+  "description": "Aplicativo offline para registro de recargas, viagens e consumo energético de carros elétricos, com exportação e backup no Google Drive.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

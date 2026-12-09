@@ -1,0 +1,526 @@
+import React, { useMemo, useState } from 'react';
+import { Car, Check, Pencil, Plus, Trash2 } from 'lucide-react';
+import { EV_CATALOG } from '../data/evCatalog';
+import { Vehicle } from '../types/ev';
+import { formatCurrency, formatNumber } from '../utils/calculations';
+import { ConfirmDialog } from './ConfirmDialog';
+
+interface VehicleViewProps {
+  vehicles: Vehicle[];
+  activeVehicleId: string | null;
+  onSelectVehicle: (id: string) => void;
+  onSaveVehicle: (vehicle: Vehicle, isEdit: boolean) => void;
+  onDeleteVehicle: (id: string) => void;
+}
+
+export const VehicleView: React.FC<VehicleViewProps> = ({
+  vehicles,
+  activeVehicleId,
+  onSelectVehicle,
+  onSaveVehicle,
+  onDeleteVehicle,
+}) => {
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [brand, setBrand] = useState('');
+  const [model, setModel] = useState('');
+  const [batteryCapacity, setBatteryCapacity] = useState('');
+  const [nickname, setNickname] = useState('');
+  const [energyRate, setEnergyRate] = useState('');
+  const [initialOdometer, setInitialOdometer] = useState('');
+  const [showBrandSuggestions, setShowBrandSuggestions] = useState(false);
+  const [showModelSuggestions, setShowModelSuggestions] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [savedNotice, setSavedNotice] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<Vehicle | null>(null);
+
+  const matchingBrandEntry = useMemo(() => {
+    const normalized = brand.trim().toLowerCase();
+    return EV_CATALOG.find((b) => b.brand.toLowerCase() === normalized) || null;
+  }, [brand]);
+
+  const filteredBrands = useMemo(() => {
+    const q = brand.trim().toLowerCase();
+    if (!q) return EV_CATALOG;
+    return EV_CATALOG.filter((b) => b.brand.toLowerCase().includes(q));
+  }, [brand]);
+
+  const filteredModels = useMemo(() => {
+    const q = model.trim().toLowerCase();
+    const list = matchingBrandEntry
+      ? matchingBrandEntry.models
+      : EV_CATALOG.flatMap((b) =>
+          b.models.map((m) => ({
+            ...m,
+            brandName: b.brand,
+          }))
+        );
+    if (!q) return list;
+    return list.filter((m) => m.model.toLowerCase().includes(q));
+  }, [matchingBrandEntry, model]);
+
+  const resetForm = () => {
+    setEditingId(null);
+    setBrand('');
+    setModel('');
+    setBatteryCapacity('');
+    setNickname('');
+    setEnergyRate('');
+    setInitialOdometer('');
+    setFormError(null);
+  };
+
+  const startEdit = (v: Vehicle) => {
+    setEditingId(v.id);
+    setBrand(v.brand);
+    setModel(v.model);
+    setBatteryCapacity(String(v.batteryCapacityKwh));
+    setNickname(v.nickname || '');
+    setEnergyRate(v.energyRatePerKwh !== undefined ? String(v.energyRatePerKwh) : '');
+    setInitialOdometer(
+      v.initialOdometerKm !== undefined ? String(v.initialOdometerKm) : ''
+    );
+    setFormError(null);
+    setSavedNotice(null);
+  };
+
+  const handleSelectBrand = (selectedBrand: string) => {
+    setBrand(selectedBrand);
+    setShowBrandSuggestions(false);
+    // Clear model if switching to a brand that doesn't match current model
+    const entry = EV_CATALOG.find((b) => b.brand === selectedBrand);
+    if (entry && !entry.models.some((m) => m.model === model)) {
+      setModel('');
+    }
+  };
+
+  const handleSelectModel = (
+    selectedModel: string,
+    capacity: number,
+    inferredBrand?: string
+  ) => {
+    if (inferredBrand && !brand.trim()) {
+      setBrand(inferredBrand);
+    }
+    setModel(selectedModel);
+    setBatteryCapacity(String(capacity));
+    setShowModelSuggestions(false);
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    setFormError(null);
+    setSavedNotice(null);
+
+    const trimmedBrand = brand.trim();
+    const trimmedModel = model.trim();
+    const parsedCapacity = Number(batteryCapacity.replace(',', '.'));
+
+    if (!trimmedBrand) {
+      setFormError('Informe a marca do veículo.');
+      return;
+    }
+    if (!trimmedModel) {
+      setFormError('Informe o modelo do veículo.');
+      return;
+    }
+    if (Number.isNaN(parsedCapacity) || parsedCapacity <= 0 || parsedCapacity > 500) {
+      setFormError('Informe uma capacidade de bateria válida em kW/kWh (ex.: 44,9).');
+      return;
+    }
+
+    const parsedRate = energyRate.trim()
+      ? Number(energyRate.replace(',', '.'))
+      : undefined;
+    if (parsedRate !== undefined && (Number.isNaN(parsedRate) || parsedRate < 0)) {
+      setFormError('Tarifa de energia inválida.');
+      return;
+    }
+
+    const parsedOdo = initialOdometer.trim()
+      ? Number(initialOdometer.replace(',', '.'))
+      : undefined;
+    if (parsedOdo !== undefined && (Number.isNaN(parsedOdo) || parsedOdo < 0)) {
+      setFormError('Odômetro inicial inválido.');
+      return;
+    }
+
+    const existing = editingId
+      ? vehicles.find((v) => v.id === editingId)
+      : undefined;
+
+    const vehicle: Vehicle = {
+      id: existing ? existing.id : `veh-${Date.now()}`,
+      brand: trimmedBrand,
+      model: trimmedModel,
+      batteryCapacityKwh: parsedCapacity,
+      nickname: nickname.trim() || undefined,
+      energyRatePerKwh: parsedRate,
+      initialOdometerKm: parsedOdo,
+      createdAt: existing ? existing.createdAt : new Date().toISOString(),
+    };
+
+    onSaveVehicle(vehicle, Boolean(existing));
+    setSavedNotice(
+      existing
+        ? 'Dados do veículo atualizados e recargas recalculadas.'
+        : 'Veículo cadastrado com sucesso.'
+    );
+    resetForm();
+  };
+
+  return (
+    <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+      {/* Form Column */}
+      <section className="min-w-0 rounded-xl border border-slate-200 bg-white p-4 sm:p-6 lg:col-span-7">
+        <div className="flex items-center justify-between gap-4">
+          <div>
+            <h2 className="text-base font-semibold text-slate-900">
+              {editingId ? 'Editar veículo cadastrado' : 'Cadastrar veículo elétrico'}
+            </h2>
+            <p className="mt-0.5 text-xs text-slate-500">
+              Escolha nas listas sugeridas para pré-preencher a bateria ou digite livremente qualquer marca, modelo e capacidade.
+            </p>
+          </div>
+          {editingId && (
+            <button
+              type="button"
+              onClick={resetForm}
+              className="text-xs font-medium text-slate-600 hover:text-slate-900 whitespace-nowrap shrink-0"
+            >
+              Cancelar edição
+            </button>
+          )}
+        </div>
+
+        <form onSubmit={handleSubmit} className="mt-6 space-y-5">
+          {/* Brand Combobox */}
+          <div className="relative">
+            <label
+              htmlFor="vehicle-brand"
+              className="block text-xs font-medium text-slate-700"
+            >
+              Marca do veículo
+            </label>
+            <input
+              id="vehicle-brand"
+              type="text"
+              value={brand}
+              onChange={(e) => {
+                setBrand(e.target.value);
+                setShowBrandSuggestions(true);
+              }}
+              onFocus={() => setShowBrandSuggestions(true)}
+              onBlur={() => setTimeout(() => setShowBrandSuggestions(false), 160)}
+              placeholder="Ex.: BYD, Volvo, Tesla, GWM ou digite outra..."
+              autoComplete="off"
+              className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/15"
+            />
+            {showBrandSuggestions && filteredBrands.length > 0 && (
+              <div className="absolute z-20 mt-1 max-h-52 w-full overflow-y-auto rounded-lg border border-slate-200 bg-white py-1 shadow-lg">
+                {filteredBrands.map((b) => (
+                  <button
+                    key={b.brand}
+                    type="button"
+                    onMouseDown={(e) => {
+                      e.preventDefault();
+                      handleSelectBrand(b.brand);
+                    }}
+                    className="flex w-full items-center justify-between px-3.5 py-2 text-left text-sm text-slate-700 hover:bg-slate-50"
+                  >
+                    <span className="font-medium text-slate-900">{b.brand}</span>
+                    <span className="text-xs text-slate-400">
+                      {b.models.length} modelo(s)
+                    </span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Model Combobox */}
+          <div className="relative">
+            <label
+              htmlFor="vehicle-model"
+              className="block text-xs font-medium text-slate-700"
+            >
+              Modelo do veículo
+            </label>
+            <input
+              id="vehicle-model"
+              type="text"
+              value={model}
+              onChange={(e) => {
+                setModel(e.target.value);
+                setShowModelSuggestions(true);
+              }}
+              onFocus={() => setShowModelSuggestions(true)}
+              onBlur={() => setTimeout(() => setShowModelSuggestions(false), 160)}
+              placeholder="Ex.: Dolphin GS, EX30, Model 3 ou digite manualmente..."
+              autoComplete="off"
+              className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/15"
+            />
+            {showModelSuggestions && filteredModels.length > 0 && (
+              <div className="absolute z-20 mt-1 max-h-56 w-full overflow-y-auto rounded-lg border border-slate-200 bg-white py-1 shadow-lg">
+                {filteredModels.map((m, idx) => {
+                  const brandName = 'brandName' in m ? (m as { brandName: string }).brandName : undefined;
+                  return (
+                    <button
+                      key={`${m.model}-${idx}`}
+                      type="button"
+                      onMouseDown={(e) => {
+                        e.preventDefault();
+                        handleSelectModel(
+                          m.model,
+                          m.batteryCapacityKwh,
+                          brandName
+                        );
+                      }}
+                      className="flex w-full items-center justify-between gap-3 px-3.5 py-2 text-left text-sm text-slate-700 hover:bg-slate-50"
+                    >
+                      <span className="truncate font-medium text-slate-900">
+                        {brandName ? `${brandName} ${m.model}` : m.model}
+                      </span>
+                      <span className="font-mono-tabular text-xs text-emerald-700 shrink-0">
+                        {formatNumber(m.batteryCapacityKwh, 1)} kWh
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          {/* Battery Capacity & Optional Fields */}
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <label
+                htmlFor="vehicle-capacity"
+                className="block text-xs font-medium text-slate-700"
+              >
+                Capacidade da bateria (kWh / kW)
+              </label>
+              <input
+                id="vehicle-capacity"
+                type="number"
+                step="0.1"
+                min="1"
+                max="500"
+                value={batteryCapacity}
+                onChange={(e) => setBatteryCapacity(e.target.value)}
+                placeholder="Ex.: 44.9"
+                className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 font-mono-tabular text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/15"
+              />
+              <p className="mt-1 text-[11px] text-slate-500">
+                Editável manualmente a qualquer momento.
+              </p>
+            </div>
+
+            <div>
+              <label
+                htmlFor="vehicle-nickname"
+                className="block text-xs font-medium text-slate-700"
+              >
+                Apelido / Identificação (opcional)
+              </label>
+              <input
+                id="vehicle-nickname"
+                type="text"
+                value={nickname}
+                onChange={(e) => setNickname(e.target.value)}
+                placeholder="Ex.: Dolphin Garagem"
+                className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/15"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 border-t border-slate-100 pt-4 sm:grid-cols-2">
+            <div>
+              <label
+                htmlFor="vehicle-rate"
+                className="block text-xs font-medium text-slate-700"
+              >
+                Tarifa residencial média (R$/kWh, opcional)
+              </label>
+              <input
+                id="vehicle-rate"
+                type="number"
+                step="0.01"
+                min="0"
+                value={energyRate}
+                onChange={(e) => setEnergyRate(e.target.value)}
+                placeholder="Ex.: 0.85"
+                className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 font-mono-tabular text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/15"
+              />
+              <p className="mt-1 text-[11px] text-slate-500">
+                Ajuda a estimar o custo ao registrar recargas.
+              </p>
+            </div>
+
+            <div>
+              <label
+                htmlFor="vehicle-odometer"
+                className="block text-xs font-medium text-slate-700"
+              >
+                Odômetro de referência (km, opcional)
+              </label>
+              <input
+                id="vehicle-odometer"
+                type="number"
+                step="1"
+                min="0"
+                value={initialOdometer}
+                onChange={(e) => setInitialOdometer(e.target.value)}
+                placeholder="Ex.: 12500"
+                className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 font-mono-tabular text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/15"
+              />
+            </div>
+          </div>
+
+          {formError && (
+            <div className="rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-700">
+              {formError}
+            </div>
+          )}
+
+          {savedNotice && (
+            <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-medium text-emerald-800">
+              {savedNotice}
+            </div>
+          )}
+
+          <div className="flex items-center justify-end gap-3 pt-1">
+            {editingId && (
+              <button
+                type="button"
+                onClick={resetForm}
+                className="rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap shrink-0"
+              >
+                Cancelar
+              </button>
+            )}
+            <button
+              type="submit"
+              className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-emerald-700 whitespace-nowrap shrink-0"
+            >
+              <Plus className="h-4 w-4" />
+              {editingId ? 'Salvar alterações' : 'Salvar veículo'}
+            </button>
+          </div>
+        </form>
+      </section>
+
+      {/* Registered Vehicles List */}
+      <section className="min-w-0 rounded-xl border border-slate-200 bg-white p-4 sm:p-6 lg:col-span-5">
+        <h2 className="text-base font-semibold text-slate-900">
+          Veículos cadastrados ({vehicles.length})
+        </h2>
+        <p className="mt-0.5 text-xs text-slate-500">
+          Selecione qual veículo está ativo no painel e nos novos registros.
+        </p>
+
+        {vehicles.length === 0 ? (
+          <div className="mt-6 flex flex-col items-center justify-center rounded-lg border border-dashed border-slate-200 bg-slate-50/50 px-4 py-12 text-center">
+            <Car className="h-7 w-7 text-slate-400" />
+            <p className="mt-2 text-sm font-medium text-slate-700">
+              Nenhum veículo cadastrado
+            </p>
+            <p className="mt-1 text-xs text-slate-500">
+              Preencha os dados ao lado para começar a registrar suas recargas.
+            </p>
+          </div>
+        ) : (
+          <div className="mt-5 divide-y divide-slate-100">
+            {vehicles.map((v) => {
+              const isActive = v.id === activeVehicleId;
+              return (
+                <div key={v.id} className="py-4 first:pt-0 last:pb-0">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <h3 className="truncate text-sm font-semibold text-slate-900">
+                          {v.brand} {v.model}
+                        </h3>
+                      </div>
+                      <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-500">
+                        <span className="font-mono-tabular font-medium text-slate-700">
+                          {formatNumber(v.batteryCapacityKwh, 1)} kWh
+                        </span>
+                        {v.nickname && (
+                          <>
+                            <span aria-hidden="true">·</span>
+                            <span>{v.nickname}</span>
+                          </>
+                        )}
+                        {v.energyRatePerKwh !== undefined && (
+                          <>
+                            <span aria-hidden="true">·</span>
+                            <span className="font-mono-tabular">
+                              {formatCurrency(v.energyRatePerKwh)}/kWh
+                            </span>
+                          </>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => startEdit(v)}
+                        aria-label={`Editar ${v.brand} ${v.model}`}
+                        className="rounded-lg p-2 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
+                      >
+                        <Pencil className="h-4 w-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setDeleteTarget(v)}
+                        aria-label={`Excluir ${v.brand} ${v.model}`}
+                        className="rounded-lg p-2 text-slate-400 transition-colors hover:bg-red-50 hover:text-red-600"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="mt-3">
+                    <button
+                      type="button"
+                      onClick={() => onSelectVehicle(v.id)}
+                      className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+                        isActive
+                          ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+                          : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                      }`}
+                    >
+                      {isActive && <Check className="h-3.5 w-3.5 text-emerald-600" />}
+                      {isActive ? 'Veículo ativo' : 'Selecionar veículo'}
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </section>
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        title="Excluir veículo?"
+        description={
+          deleteTarget
+            ? `Tem certeza que deseja excluir "${deleteTarget.brand} ${deleteTarget.model}"? Todas as recargas e viagens vinculadas a este veículo também serão removidas do armazenamento local.`
+            : ''
+        }
+        confirmLabel="Excluir veículo"
+        onCancel={() => setDeleteTarget(null)}
+        onConfirm={() => {
+          if (deleteTarget) {
+            if (editingId === deleteTarget.id) resetForm();
+            onDeleteVehicle(deleteTarget.id);
+            setDeleteTarget(null);
+          }
+        }}
+      />
+    </div>
+  );
+};
