@@ -10,6 +10,7 @@ import {
   Trash2,
   Upload,
 } from 'lucide-react';
+import { useSettings } from '../context/SettingsContext';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import {
   createDriveBackup,
@@ -50,6 +51,10 @@ export const BackupView: React.FC<BackupViewProps> = ({
   onReplaceAppData,
   onResetAllData,
 }) => {
+  const { settings, t, locale } = useSettings();
+  const isCompact = settings.density === 'compact';
+  const sectionPad = isCompact ? 'p-4 sm:p-5' : 'p-4 sm:p-6';
+
   const isOnline = useOnlineStatus();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -89,7 +94,7 @@ export const BackupView: React.FC<BackupViewProps> = ({
       const msg =
         err instanceof Error
           ? err.message
-          : 'Não foi possível listar os backups no Google Drive.';
+          : 'Failed to list Google Drive backups.';
       setErrorMessage(msg);
       if (!getDriveAccessToken()) {
         setDriveToken(null);
@@ -113,12 +118,10 @@ export const BackupView: React.FC<BackupViewProps> = ({
       const { user, accessToken } = await signInWithGoogleDrive();
       setDriveUser(user);
       setDriveToken(accessToken);
-      setStatusMessage('Conectado ao Google Drive com sucesso.');
+      setStatusMessage(t.backup.googleConnected);
     } catch (err) {
       const msg =
-        err instanceof Error
-          ? err.message
-          : 'Não foi possível concluir o login com o Google.';
+        err instanceof Error ? err.message : 'Google Sign-In error.';
       setErrorMessage(msg);
     } finally {
       setIsAuthBusy(false);
@@ -130,7 +133,7 @@ export const BackupView: React.FC<BackupViewProps> = ({
     setDriveUser(null);
     setDriveToken(null);
     setDriveFiles([]);
-    setStatusMessage('Sessão do Google Drive encerrada.');
+    setStatusMessage(t.backup.googleDisconnected);
   };
 
   const handleLocalFileSelected = async (
@@ -150,7 +153,7 @@ export const BackupView: React.FC<BackupViewProps> = ({
       });
     } catch (err) {
       setErrorMessage(
-        err instanceof Error ? err.message : 'Erro ao ler o arquivo JSON.'
+        err instanceof Error ? err.message : 'Invalid JSON backup file.'
       );
     } finally {
       if (fileInputRef.current) {
@@ -172,14 +175,10 @@ export const BackupView: React.FC<BackupViewProps> = ({
         `voltlog-backup-${stamp}.json`
       );
       setDriveFiles((prev) => [created, ...prev]);
-      setStatusMessage(
-        `Backup "${created.name}" salvo no Google Drive com sucesso.`
-      );
+      setStatusMessage(`${t.backup.driveSaved} (${created.name})`);
     } catch (err) {
       setErrorMessage(
-        err instanceof Error
-          ? err.message
-          : 'Falha ao enviar backup para o Google Drive.'
+        err instanceof Error ? err.message : 'Google Drive upload failed.'
       );
       if (!getDriveAccessToken()) setDriveToken(null);
     } finally {
@@ -198,9 +197,7 @@ export const BackupView: React.FC<BackupViewProps> = ({
       setPendingAction({ type: 'restore_drive', file, data: parsed });
     } catch (err) {
       setErrorMessage(
-        err instanceof Error
-          ? err.message
-          : 'Falha ao baixar ou validar o backup do Google Drive.'
+        err instanceof Error ? err.message : 'Failed to download backup.'
       );
       if (!getDriveAccessToken()) setDriveToken(null);
     } finally {
@@ -215,24 +212,20 @@ export const BackupView: React.FC<BackupViewProps> = ({
 
     if (pendingAction.type === 'import_local') {
       onReplaceAppData(pendingAction.data);
-      setStatusMessage(
-        `Backup "${pendingAction.filename}" importado com sucesso.`
-      );
+      setStatusMessage(`${t.backup.localImported} (${pendingAction.filename})`);
       setPendingAction(null);
       return;
     }
 
     if (pendingAction.type === 'clear_local') {
       onResetAllData();
-      setStatusMessage('Todos os dados locais foram apagados.');
+      setStatusMessage(t.backup.localCleared);
       setPendingAction(null);
       return;
     }
 
     if (!driveToken) {
-      setErrorMessage(
-        'Sessão expirada. Entre com o Google novamente para continuar.'
-      );
+      setErrorMessage('Google session expired.');
       setPendingAction(null);
       return;
     }
@@ -248,26 +241,22 @@ export const BackupView: React.FC<BackupViewProps> = ({
         setDriveFiles((prev) =>
           prev.map((f) => (f.id === updated.id ? updated : f))
         );
-        setStatusMessage(
-          `Arquivo "${updated.name}" atualizado no Google Drive.`
-        );
+        setStatusMessage(`${t.backup.driveUpdated} (${updated.name})`);
       } else if (pendingAction.type === 'restore_drive') {
         onReplaceAppData(pendingAction.data);
         setStatusMessage(
-          `Dados restaurados a partir de "${pendingAction.file.name}".`
+          `${t.backup.driveRestored} (${pendingAction.file.name})`
         );
       } else if (pendingAction.type === 'delete_drive') {
         await deleteDriveBackup(driveToken, pendingAction.file.id);
         setDriveFiles((prev) =>
           prev.filter((f) => f.id !== pendingAction.file.id)
         );
-        setStatusMessage(
-          `Backup "${pendingAction.file.name}" removido do Google Drive.`
-        );
+        setStatusMessage(`${t.backup.driveDeleted} (${pendingAction.file.name})`);
       }
     } catch (err) {
       setErrorMessage(
-        err instanceof Error ? err.message : 'Erro na operação com o Google Drive.'
+        err instanceof Error ? err.message : 'Google Drive operation failed.'
       );
       if (!getDriveAccessToken()) setDriveToken(null);
     } finally {
@@ -281,83 +270,90 @@ export const BackupView: React.FC<BackupViewProps> = ({
     switch (pendingAction.type) {
       case 'import_local':
         return {
-          title: 'Importar backup local?',
-          description: `Isso substituirá seus dados atuais pelo arquivo "${pendingAction.filename}" (${pendingAction.data.vehicles.length} veículo(s), ${pendingAction.data.charges.length} recarga(s) e ${pendingAction.data.trips.length} viagem(ns)).`,
-          confirmLabel: 'Importar e substituir',
+          title: t.backup.importTitle,
+          description: `${pendingAction.filename} (${pendingAction.data.vehicles.length} · ${pendingAction.data.charges.length} · ${pendingAction.data.trips.length})`,
+          confirmLabel: t.backup.importConfirm,
           tone: 'primary' as const,
         };
       case 'clear_local':
         return {
-          title: 'Apagar todos os dados locais?',
-          description:
-            'Todos os veículos, recargas e viagens salvos neste dispositivo serão removidos permanentemente. Faça um backup antes se desejar preservá-los.',
-          confirmLabel: 'Apagar tudo',
+          title: t.backup.clearTitle,
+          description: t.backup.clearDesc,
+          confirmLabel: t.backup.clearConfirm,
           tone: 'danger' as const,
         };
       case 'overwrite_drive':
         return {
-          title: 'Sobrescrever backup no Google Drive?',
-          description: `O conteúdo do arquivo "${pendingAction.file.name}" no seu Google Drive será atualizado com seus dados locais atuais (${appData.vehicles.length} veículo(s), ${appData.charges.length} recarga(s) e ${appData.trips.length} viagem(ns)).`,
-          confirmLabel: 'Sobrescrever arquivo',
+          title: t.backup.overwriteTitle,
+          description: `${pendingAction.file.name} (${appData.vehicles.length} · ${appData.charges.length} · ${appData.trips.length})`,
+          confirmLabel: t.backup.overwriteConfirm,
           tone: 'primary' as const,
         };
       case 'restore_drive':
         return {
-          title: 'Restaurar backup do Google Drive?',
-          description: `Seus dados locais atuais serão substituídos pelos dados de "${pendingAction.file.name}" (${pendingAction.data.vehicles.length} veículo(s), ${pendingAction.data.charges.length} recarga(s) e ${pendingAction.data.trips.length} viagem(ns)).`,
-          confirmLabel: 'Restaurar dados',
+          title: t.backup.restoreTitle,
+          description: `${pendingAction.file.name} (${pendingAction.data.vehicles.length} · ${pendingAction.data.charges.length} · ${pendingAction.data.trips.length})`,
+          confirmLabel: t.backup.restoreConfirm,
           tone: 'primary' as const,
         };
       case 'delete_drive':
         return {
-          title: 'Excluir arquivo do Google Drive?',
-          description: `Tem certeza que deseja excluir o backup "${pendingAction.file.name}" do seu Google Drive? Esta ação não afeta os dados salvos localmente no navegador.`,
-          confirmLabel: 'Excluir do Drive',
+          title: t.backup.deleteDriveTitle,
+          description: pendingAction.file.name,
+          confirmLabel: t.backup.deleteDriveConfirm,
           tone: 'danger' as const,
         };
     }
   })();
 
   return (
-    <div className="space-y-6">
+    <div className={isCompact ? 'space-y-4' : 'space-y-6'}>
       {statusMessage && (
-        <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-medium text-emerald-800">
+        <div className="rounded-lg border border-[var(--accent-soft-border)] bg-[var(--accent-soft-bg)] px-4 py-3 text-xs font-medium text-[var(--accent-text)]">
           {statusMessage}
         </div>
       )}
 
       {errorMessage && (
-        <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-red-700">
+        <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-red-700 dark:border-red-900/60 dark:bg-red-950/50 dark:text-red-300">
           {errorMessage}
         </div>
       )}
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         {/* Local Export / Import */}
-        <section className="min-w-0 rounded-xl border border-slate-200 bg-white p-4 sm:p-6">
-          <h2 className="text-base font-semibold text-slate-900">
-            Exportar e importar localmente
+        <section
+          className={`min-w-0 rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 ${sectionPad}`}
+        >
+          <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
+            {t.backup.localTitle}
           </h2>
-          <p className="mt-1 text-xs leading-relaxed text-slate-500">
-            Seus registros ficam armazenados apenas no navegador deste dispositivo. Exporte um arquivo JSON para guardar ou transferir seus dados offline para outro aparelho.
+          <p className="mt-1 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+            {t.backup.localDesc}
           </p>
 
-          <div className="mt-5 grid grid-cols-3 gap-3 rounded-lg border border-slate-200 bg-slate-50/70 p-4 text-center">
+          <div className="mt-5 grid grid-cols-3 gap-3 rounded-lg border border-slate-200 bg-slate-50/70 p-4 text-center dark:border-slate-800 dark:bg-slate-800/50">
             <div>
-              <p className="text-[11px] text-slate-500">Veículos</p>
-              <p className="mt-0.5 font-mono-tabular text-base font-semibold text-slate-900">
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                {t.backup.vehiclesCount}
+              </p>
+              <p className="mt-0.5 font-mono-tabular text-base font-semibold text-slate-900 dark:text-slate-100">
                 {appData.vehicles.length}
               </p>
             </div>
             <div>
-              <p className="text-[11px] text-slate-500">Recargas</p>
-              <p className="mt-0.5 font-mono-tabular text-base font-semibold text-slate-900">
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                {t.backup.chargesCount}
+              </p>
+              <p className="mt-0.5 font-mono-tabular text-base font-semibold text-slate-900 dark:text-slate-100">
                 {appData.charges.length}
               </p>
             </div>
             <div>
-              <p className="text-[11px] text-slate-500">Viagens</p>
-              <p className="mt-0.5 font-mono-tabular text-base font-semibold text-slate-900">
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                {t.backup.tripsCount}
+              </p>
+              <p className="mt-0.5 font-mono-tabular text-base font-semibold text-slate-900 dark:text-slate-100">
                 {appData.trips.length}
               </p>
             </div>
@@ -368,15 +364,17 @@ export const BackupView: React.FC<BackupViewProps> = ({
               type="button"
               onClick={() => {
                 exportBackupJson(appData);
-                setStatusMessage('Arquivo JSON de backup gerado.');
+                setStatusMessage(t.backup.jsonGenerated);
               }}
-              className="flex w-full items-center justify-between rounded-lg border border-slate-200 bg-white px-4 py-3 text-left text-sm font-medium text-slate-800 transition-colors hover:bg-slate-50"
+              className="flex w-full items-center justify-between rounded-lg border border-slate-200 bg-white px-4 py-3 text-left text-sm font-medium text-slate-800 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
             >
               <span className="flex items-center gap-2.5">
-                <Download className="h-4 w-4 text-emerald-600" />
-                Exportar backup completo (.json)
+                <Download className="h-4 w-4 text-[var(--accent-text)]" />
+                {t.backup.exportJson}
               </span>
-              <span className="text-xs text-slate-400">Offline</span>
+              <span className="text-xs text-slate-400 dark:text-slate-500">
+                {t.backup.offlineTag}
+              </span>
             </button>
 
             <button
@@ -387,16 +385,18 @@ export const BackupView: React.FC<BackupViewProps> = ({
                   appData.vehicles,
                   appData.trips
                 );
-                setStatusMessage('Planilha CSV de recargas gerada.');
+                setStatusMessage(t.backup.csvGenerated);
               }}
               disabled={appData.charges.length === 0}
-              className="flex w-full items-center justify-between rounded-lg border border-slate-200 bg-white px-4 py-3 text-left text-sm font-medium text-slate-800 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+              className="flex w-full items-center justify-between rounded-lg border border-slate-200 bg-white px-4 py-3 text-left text-sm font-medium text-slate-800 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
             >
               <span className="flex items-center gap-2.5">
-                <FileSpreadsheet className="h-4 w-4 text-emerald-600" />
-                Exportar recargas para Excel (.csv)
+                <FileSpreadsheet className="h-4 w-4 text-[var(--accent-text)]" />
+                {t.backup.exportCsv}
               </span>
-              <span className="text-xs text-slate-400">Planilha</span>
+              <span className="text-xs text-slate-400 dark:text-slate-500">
+                {t.backup.sheetTag}
+              </span>
             </button>
 
             <div>
@@ -410,51 +410,55 @@ export const BackupView: React.FC<BackupViewProps> = ({
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                className="flex w-full items-center justify-between rounded-lg border border-slate-200 bg-white px-4 py-3 text-left text-sm font-medium text-slate-800 transition-colors hover:bg-slate-50"
+                className="flex w-full items-center justify-between rounded-lg border border-slate-200 bg-white px-4 py-3 text-left text-sm font-medium text-slate-800 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
               >
                 <span className="flex items-center gap-2.5">
-                  <Upload className="h-4 w-4 text-slate-600" />
-                  Importar backup (.json)
+                  <Upload className="h-4 w-4 text-slate-600 dark:text-slate-400" />
+                  {t.backup.importJson}
                 </span>
-                <span className="text-xs text-slate-400">Restaurar</span>
+                <span className="text-xs text-slate-400 dark:text-slate-500">
+                  {t.backup.restoreTag}
+                </span>
               </button>
             </div>
           </div>
 
-          <div className="mt-6 border-t border-slate-100 pt-4">
+          <div className="mt-6 border-t border-slate-100 pt-4 dark:border-slate-800">
             <button
               type="button"
               onClick={() => setPendingAction({ type: 'clear_local' })}
-              className="inline-flex items-center gap-1.5 text-xs font-medium text-red-600 hover:text-red-700"
+              className="inline-flex items-center gap-1.5 text-xs font-medium text-red-600 hover:text-red-700 dark:text-red-400 dark:hover:text-red-300"
             >
               <Trash2 className="h-3.5 w-3.5" />
-              Limpar todos os dados locais deste navegador
+              {t.backup.clearLocal}
             </button>
           </div>
         </section>
 
         {/* Google Drive Backup */}
-        <section className="min-w-0 rounded-xl border border-slate-200 bg-white p-4 sm:p-6">
+        <section
+          className={`min-w-0 rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 ${sectionPad}`}
+        >
           <div className="flex items-start justify-between gap-4">
             <div>
-              <h2 className="text-base font-semibold text-slate-900">
-                Backup no Google Drive
+              <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
+                {t.backup.driveTitle}
               </h2>
-              <p className="mt-1 text-xs leading-relaxed text-slate-500">
-                Salve e restaure uma cópia de segurança dos seus dados diretamente na sua conta do Google Drive quando estiver conectado à internet.
+              <p className="mt-1 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+                {t.backup.driveDesc}
               </p>
             </div>
-            <Cloud className="h-5 w-5 shrink-0 text-slate-400" />
+            <Cloud className="h-5 w-5 shrink-0 text-slate-400 dark:text-slate-500" />
           </div>
 
           {!isOnline ? (
-            <div className="mt-6 rounded-lg border border-amber-200 bg-amber-50 p-4 text-xs text-amber-800">
-              Você está offline no momento. Os registros continuam salvos localmente, e a sincronização com o Google Drive ficará disponível assim que a conexão retornar.
+            <div className="mt-6 rounded-lg border border-amber-200 bg-amber-50 p-4 text-xs text-amber-800 dark:border-amber-800/60 dark:bg-amber-950/50 dark:text-amber-300">
+              {t.backup.driveOffline}
             </div>
           ) : !driveToken ? (
-            <div className="mt-6 rounded-lg border border-slate-200 bg-slate-50/70 p-5">
-              <p className="text-xs leading-relaxed text-slate-600">
-                Conecte sua conta Google para criar e gerenciar arquivos de backup exclusivos do VoltLog no seu Google Drive.
+            <div className="mt-6 rounded-lg border border-slate-200 bg-slate-50/70 p-5 dark:border-slate-800 dark:bg-slate-800/50">
+              <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+                {t.backup.driveConnectDesc}
               </p>
               <div className="mt-4">
                 <button
@@ -492,7 +496,7 @@ export const BackupView: React.FC<BackupViewProps> = ({
                       </svg>
                     </div>
                     <span className="gsi-material-button-contents">
-                      {isAuthBusy ? 'Conectando...' : 'Sign in with Google'}
+                      {isAuthBusy ? t.backup.connecting : t.backup.signInGoogle}
                     </span>
                   </div>
                 </button>
@@ -500,22 +504,22 @@ export const BackupView: React.FC<BackupViewProps> = ({
             </div>
           ) : (
             <div className="mt-5 space-y-5">
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 bg-slate-50/70 px-4 py-3">
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 bg-slate-50/70 px-4 py-3 dark:border-slate-800 dark:bg-slate-800/50">
                 <div className="min-w-0">
-                  <p className="truncate text-xs font-semibold text-slate-900">
-                    {driveUser?.displayName || 'Conta Google conectada'}
+                  <p className="truncate text-xs font-semibold text-slate-900 dark:text-slate-100">
+                    {driveUser?.displayName || t.backup.connectedFallback}
                   </p>
-                  <p className="truncate text-xs text-slate-500">
+                  <p className="truncate text-xs text-slate-500 dark:text-slate-400">
                     {driveUser?.email}
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={handleGoogleSignOut}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap shrink-0"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 whitespace-nowrap shrink-0"
                 >
                   <LogOut className="h-3.5 w-3.5" />
-                  Desconectar
+                  {t.backup.disconnect}
                 </button>
               </div>
 
@@ -524,47 +528,47 @@ export const BackupView: React.FC<BackupViewProps> = ({
                   type="button"
                   onClick={handleCreateNewDriveBackup}
                   disabled={isDriveBusy}
-                  className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-emerald-700 disabled:opacity-50 whitespace-nowrap shrink-0"
+                  className="inline-flex items-center gap-2 rounded-lg bg-[var(--accent-solid)] px-4 py-2 text-xs font-medium text-[var(--accent-on-solid)] transition-colors hover:bg-[var(--accent-solid-hover)] disabled:opacity-50 whitespace-nowrap shrink-0"
                 >
                   <FolderSync className="h-4 w-4" />
-                  Salvar novo backup no Drive
+                  {t.backup.saveNewDrive}
                 </button>
 
                 <button
                   type="button"
                   onClick={() => refreshDriveFiles(driveToken)}
                   disabled={isDriveBusy}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 whitespace-nowrap shrink-0"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 whitespace-nowrap shrink-0"
                 >
                   <RefreshCw
                     className={`h-3.5 w-3.5 ${isDriveBusy ? 'animate-spin' : ''}`}
                   />
-                  Atualizar lista
+                  {t.backup.refreshList}
                 </button>
               </div>
 
-              <div className="border-t border-slate-100 pt-4">
-                <h3 className="text-xs font-semibold text-slate-700">
-                  Backups encontrados no Google Drive ({driveFiles.length})
+              <div className="border-t border-slate-100 pt-4 dark:border-slate-800">
+                <h3 className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  {t.backup.foundTitle} ({driveFiles.length})
                 </h3>
 
                 {driveFiles.length === 0 ? (
-                  <p className="mt-2 text-xs text-slate-500">
-                    Nenhum arquivo de backup do VoltLog encontrado ainda. Clique em &ldquo;Salvar novo backup no Drive&rdquo; para criar o primeiro.
+                  <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
+                    {t.backup.noneFound}
                   </p>
                 ) : (
-                  <div className="mt-3 divide-y divide-slate-100">
+                  <div className="mt-3 divide-y divide-slate-100 dark:divide-slate-800">
                     {driveFiles.map((file) => (
                       <div
                         key={file.id}
                         className="flex flex-col justify-between gap-3 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-center"
                       >
                         <div className="min-w-0">
-                          <p className="truncate text-xs font-semibold text-slate-900">
+                          <p className="truncate text-xs font-semibold text-slate-900 dark:text-slate-100">
                             {file.name}
                           </p>
-                          <p className="mt-0.5 font-mono-tabular text-[11px] text-slate-500">
-                            Atualizado em {formatDateTime(file.modifiedTime)}
+                          <p className="mt-0.5 font-mono-tabular text-[11px] text-slate-500 dark:text-slate-400">
+                            {t.backup.updatedAt} {formatDateTime(file.modifiedTime, locale)}
                           </p>
                         </div>
 
@@ -578,17 +582,17 @@ export const BackupView: React.FC<BackupViewProps> = ({
                                 file,
                               })
                             }
-                            className="rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 whitespace-nowrap"
+                            className="rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 whitespace-nowrap"
                           >
-                            Atualizar
+                            {t.backup.updateBtn}
                           </button>
                           <button
                             type="button"
                             disabled={isDriveBusy}
                             onClick={() => handlePrepareRestoreDrive(file)}
-                            className="rounded-md border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-xs font-medium text-emerald-800 hover:bg-emerald-100 disabled:opacity-50 whitespace-nowrap"
+                            className="rounded-md border border-[var(--accent-soft-border)] bg-[var(--accent-soft-bg)] px-2.5 py-1.5 text-xs font-medium text-[var(--accent-text)] hover:opacity-90 disabled:opacity-50 whitespace-nowrap"
                           >
-                            Restaurar
+                            {t.backup.restoreBtn}
                           </button>
                           <button
                             type="button"
@@ -596,8 +600,8 @@ export const BackupView: React.FC<BackupViewProps> = ({
                             onClick={() =>
                               setPendingAction({ type: 'delete_drive', file })
                             }
-                            aria-label={`Excluir ${file.name} do Google Drive`}
-                            className="rounded-md p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-600 disabled:opacity-50"
+                            aria-label={`${t.common.delete} ${file.name}`}
+                            className="rounded-md p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-600 disabled:opacity-50 dark:text-slate-500 dark:hover:bg-red-950/60 dark:hover:text-red-400"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                           </button>
@@ -616,7 +620,7 @@ export const BackupView: React.FC<BackupViewProps> = ({
         open={Boolean(dialogProps)}
         title={dialogProps?.title || ''}
         description={dialogProps?.description || ''}
-        confirmLabel={dialogProps?.confirmLabel || 'Confirmar'}
+        confirmLabel={dialogProps?.confirmLabel || t.common.confirm}
         tone={dialogProps?.tone || 'primary'}
         busy={isDriveBusy}
         onCancel={() => setPendingAction(null)}

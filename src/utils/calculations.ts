@@ -1,12 +1,18 @@
 import {
   ChargeLog,
   ChargeType,
+  ConfidenceLevel,
   DashboardStats,
+  InsightsSummary,
   MonthlyStat,
+  RangeBucketKey,
+  RangeBucketStat,
   Trip,
   TripComputedMetrics,
+  TripPlanPrediction,
   Vehicle,
 } from '../types/ev';
+import { AppLanguage, CurrencyCode } from './settings';
 
 export const CHARGE_TYPE_LABELS: Record<ChargeType, string> = {
   ac_home: 'Residencial (AC)',
@@ -21,30 +27,38 @@ export function roundTo(value: number, decimals = 2): number {
   return Math.round((value + Number.EPSILON) * factor) / factor;
 }
 
-export function formatNumber(value: number | null | undefined, decimals = 2): string {
+export function formatNumber(
+  value: number | null | undefined,
+  decimals = 2,
+  locale = 'pt-BR'
+): string {
   if (value === null || value === undefined || Number.isNaN(value)) {
     return '—';
   }
-  return new Intl.NumberFormat('pt-BR', {
+  return new Intl.NumberFormat(locale, {
     minimumFractionDigits: decimals,
     maximumFractionDigits: decimals,
   }).format(value);
 }
 
-export function formatCurrency(value: number | null | undefined): string {
+export function formatCurrency(
+  value: number | null | undefined,
+  locale = 'pt-BR',
+  currency: CurrencyCode = 'BRL'
+): string {
   if (value === null || value === undefined || Number.isNaN(value)) {
     return '—';
   }
-  return new Intl.NumberFormat('pt-BR', {
+  return new Intl.NumberFormat(locale, {
     style: 'currency',
-    currency: 'BRL',
+    currency,
   }).format(value);
 }
 
-export function formatDateTime(iso: string): string {
+export function formatDateTime(iso: string, locale = 'pt-BR'): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return iso;
-  return new Intl.DateTimeFormat('pt-BR', {
+  return new Intl.DateTimeFormat(locale, {
     day: '2-digit',
     month: '2-digit',
     year: 'numeric',
@@ -53,10 +67,10 @@ export function formatDateTime(iso: string): string {
   }).format(date);
 }
 
-export function formatShortDate(iso: string): string {
+export function formatShortDate(iso: string, locale = 'pt-BR'): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return iso;
-  return new Intl.DateTimeFormat('pt-BR', {
+  return new Intl.DateTimeFormat(locale, {
     day: '2-digit',
     month: 'short',
     year: 'numeric',
@@ -187,7 +201,8 @@ export function computeTripMetrics(
 export function computeDashboardStats(
   vehicle: Vehicle | undefined,
   allCharges: ChargeLog[],
-  allTrips: Trip[]
+  allTrips: Trip[],
+  locale = 'pt-BR'
 ): DashboardStats {
   const charges = vehicle
     ? sortChargesChronologically(allCharges.filter((c) => c.vehicleId === vehicle.id))
@@ -270,10 +285,10 @@ export function computeDashboardStats(
   for (let i = 5; i >= 0; i--) {
     const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
     const monthKey = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-    const shortMonth = new Intl.DateTimeFormat('pt-BR', { month: 'short' })
+    const shortMonth = new Intl.DateTimeFormat(locale, { month: 'short' })
       .format(d)
       .replace('.', '');
-    const fullLabel = new Intl.DateTimeFormat('pt-BR', {
+    const fullLabel = new Intl.DateTimeFormat(locale, {
       month: 'long',
       year: 'numeric',
     }).format(d);
@@ -370,5 +385,462 @@ export function computeDashboardStats(
     avgCostPer100Km,
     last6Months,
     chargeTypeBreakdown,
+  };
+}
+
+function getBucketKeyForDistance(distanceKm: number): RangeBucketKey {
+  if (distanceKm <= 100) return 'up_to_100';
+  if (distanceKm <= 200) return '100_to_200';
+  return 'over_200';
+}
+
+function getConfidence(
+  totalSamples: number,
+  language: AppLanguage
+): {
+  level: ConfidenceLevel;
+  label: string;
+} {
+  const labels: Record<AppLanguage, Record<ConfidenceLevel, string>> = {
+    'pt-BR': {
+      insufficient: 'Sem base histórica ainda',
+      low: 'Precisão inicial (poucos registros)',
+      medium: 'Precisão moderada',
+      high: 'Base histórica consistente',
+    },
+    en: {
+      insufficient: 'No historical baseline yet',
+      low: 'Initial accuracy (few records)',
+      medium: 'Moderate accuracy',
+      high: 'Consistent historical baseline',
+    },
+    es: {
+      insufficient: 'Sin base histórica aún',
+      low: 'Precisión inicial (pocos registros)',
+      medium: 'Precisión moderada',
+      high: 'Base histórica sólida',
+    },
+  };
+
+  if (totalSamples === 0) {
+    return { level: 'insufficient', label: labels[language].insufficient };
+  }
+  if (totalSamples <= 3) {
+    return { level: 'low', label: labels[language].low };
+  }
+  if (totalSamples <= 9) {
+    return { level: 'medium', label: labels[language].medium };
+  }
+  return { level: 'high', label: labels[language].high };
+}
+
+function getBucketDefinitions(language: AppLanguage): Array<{
+  key: RangeBucketKey;
+  label: string;
+  description: string;
+}> {
+  if (language === 'en') {
+    return [
+      {
+        key: 'up_to_100',
+        label: 'Trips up to 100 km',
+        description: 'Short & regional drives',
+      },
+      {
+        key: '100_to_200',
+        label: 'Trips from 100 to 200 km',
+        description: 'Medium distance / highway',
+      },
+      {
+        key: 'over_200',
+        label: 'Trips over 200 km',
+        description: 'Long continuous highway',
+      },
+    ];
+  }
+  if (language === 'es') {
+    return [
+      {
+        key: 'up_to_100',
+        label: 'Viajes hasta 100 km',
+        description: 'Trayectos cortos y regionales',
+      },
+      {
+        key: '100_to_200',
+        label: 'Viajes de 100 a 200 km',
+        description: 'Media distancia / carretera',
+      },
+      {
+        key: 'over_200',
+        label: 'Viajes de más de 200 km',
+        description: 'Larga distancia continua',
+      },
+    ];
+  }
+  return [
+    {
+      key: 'up_to_100',
+      label: 'Viagens até 100 km',
+      description: 'Trajetos curtos e regionais',
+    },
+    {
+      key: '100_to_200',
+      label: 'Viagens de 100 a 200 km',
+      description: 'Média distância / rodovia',
+    },
+    {
+      key: 'over_200',
+      label: 'Viagens acima de 200 km',
+      description: 'Longa distância contínua',
+    },
+  ];
+}
+
+export function computeInsightsSummary(
+  vehicle: Vehicle | undefined,
+  allCharges: ChargeLog[],
+  allTrips: Trip[],
+  language: AppLanguage = 'pt-BR'
+): InsightsSummary {
+  if (!vehicle) {
+    return {
+      generalRangeKm: null,
+      safeGeneralRangeKm: null,
+      latestBatteryPercent: null,
+      estimatedRemainingKm: null,
+      basisChargesCount: 0,
+      basisTripsCount: 0,
+      confidenceLevel: 'insufficient',
+      confidenceLabel: getConfidence(0, language).label,
+      tripBuckets: [],
+      dailyAvgKwhPer100Km: null,
+      tripAvgKwhPer100Km: null,
+      bestTrip: null,
+      highestTrip: null,
+    };
+  }
+
+  const charges = sortChargesChronologically(
+    allCharges.filter((c) => c.vehicleId === vehicle.id)
+  );
+  const completedTrips = allTrips.filter(
+    (t) => t.vehicleId === vehicle.id && t.status === 'completed'
+  );
+
+  // Overall interval stats
+  let validChargesCount = 0;
+  let allIntervalConsumed = 0;
+  let allIntervalDist = 0;
+  let dailyConsumed = 0;
+  let dailyDist = 0;
+
+  for (const c of charges) {
+    if (
+      c.distanceSinceLastKm !== null &&
+      c.distanceSinceLastKm > 0 &&
+      c.kwhConsumedSinceLast !== null &&
+      c.kwhConsumedSinceLast > 0
+    ) {
+      validChargesCount += 1;
+      allIntervalConsumed += c.kwhConsumedSinceLast;
+      allIntervalDist += c.distanceSinceLastKm;
+      if (!c.tripId) {
+        dailyConsumed += c.kwhConsumedSinceLast;
+        dailyDist += c.distanceSinceLastKm;
+      }
+    }
+  }
+
+  // Trip buckets & overall trip stats
+  const bucketDefs = getBucketDefinitions(language);
+
+  const bucketAcc = new Map<
+    RangeBucketKey,
+    { count: number; consumed: number; distance: number }
+  >(
+    bucketDefs.map((b) => [b.key, { count: 0, consumed: 0, distance: 0 }])
+  );
+
+  let totalTripsConsumed = 0;
+  let totalTripsDistance = 0;
+  let validTripsCount = 0;
+  let bestTrip: { title: string; kwhPer100Km: number; distanceKm: number } | null =
+    null;
+  let highestTrip: {
+    title: string;
+    kwhPer100Km: number;
+    distanceKm: number;
+  } | null = null;
+
+  for (const t of completedTrips) {
+    const m = computeTripMetrics(t, vehicle, charges);
+    if (
+      m.distanceKm !== null &&
+      m.distanceKm > 0 &&
+      m.totalConsumedKwh !== null &&
+      m.totalConsumedKwh > 0 &&
+      m.kwhPer100Km !== null
+    ) {
+      validTripsCount += 1;
+      totalTripsConsumed += m.totalConsumedKwh;
+      totalTripsDistance += m.distanceKm;
+
+      const key = getBucketKeyForDistance(m.distanceKm);
+      const entry = bucketAcc.get(key)!;
+      entry.count += 1;
+      entry.consumed += m.totalConsumedKwh;
+      entry.distance += m.distanceKm;
+
+      if (!bestTrip || m.kwhPer100Km < bestTrip.kwhPer100Km) {
+        bestTrip = {
+          title: t.title,
+          kwhPer100Km: m.kwhPer100Km,
+          distanceKm: m.distanceKm,
+        };
+      }
+      if (!highestTrip || m.kwhPer100Km > highestTrip.kwhPer100Km) {
+        highestTrip = {
+          title: t.title,
+          kwhPer100Km: m.kwhPer100Km,
+          distanceKm: m.distanceKm,
+        };
+      }
+    }
+  }
+
+  const tripBuckets: RangeBucketStat[] = bucketDefs.map((b) => {
+    const acc = bucketAcc.get(b.key)!;
+    if (acc.count === 0 || acc.consumed <= 0 || acc.distance <= 0) {
+      return {
+        key: b.key,
+        label: b.label,
+        description: b.description,
+        tripsCount: 0,
+        avgKwhPerKm: null,
+        avgKwhPer100Km: null,
+        avgKmPerKwh: null,
+        estimatedRangeKm: null,
+        safeRangeKm: null,
+      };
+    }
+    const avgKwhPerKm = acc.consumed / acc.distance;
+    const avgKwhPer100Km = roundTo(avgKwhPerKm * 100, 1);
+    const avgKmPerKwh = roundTo(acc.distance / acc.consumed, 2);
+    const estimatedRangeKm = roundTo(
+      vehicle.batteryCapacityKwh / avgKwhPerKm,
+      0
+    );
+    const safeRangeKm = roundTo(
+      (vehicle.batteryCapacityKwh * 0.85) / avgKwhPerKm,
+      0
+    );
+
+    return {
+      key: b.key,
+      label: b.label,
+      description: b.description,
+      tripsCount: acc.count,
+      avgKwhPerKm: roundTo(avgKwhPerKm, 3),
+      avgKwhPer100Km,
+      avgKmPerKwh,
+      estimatedRangeKm,
+      safeRangeKm,
+    };
+  });
+
+  const generalAvgKwhPerKm =
+    allIntervalDist > 0 && allIntervalConsumed > 0
+      ? allIntervalConsumed / allIntervalDist
+      : totalTripsDistance > 0 && totalTripsConsumed > 0
+      ? totalTripsConsumed / totalTripsDistance
+      : null;
+
+  const generalRangeKm =
+    generalAvgKwhPerKm && generalAvgKwhPerKm > 0
+      ? roundTo(vehicle.batteryCapacityKwh / generalAvgKwhPerKm, 0)
+      : null;
+  const safeGeneralRangeKm =
+    generalAvgKwhPerKm && generalAvgKwhPerKm > 0
+      ? roundTo((vehicle.batteryCapacityKwh * 0.85) / generalAvgKwhPerKm, 0)
+      : null;
+
+  // Determine latest recorded battery percentage by timestamp
+  let latestBatteryPercent: number | null = null;
+  let latestTimestamp = 0;
+
+  if (charges.length > 0) {
+    const lastCharge = charges[charges.length - 1];
+    latestBatteryPercent = lastCharge.endPercent;
+    latestTimestamp = new Date(lastCharge.timestamp).getTime();
+  }
+  for (const t of completedTrips) {
+    const ts = new Date(t.endTimestamp || t.startTimestamp).getTime();
+    if (ts >= latestTimestamp && t.endBatteryPercent !== undefined) {
+      latestTimestamp = ts;
+      latestBatteryPercent = t.endBatteryPercent;
+    }
+  }
+
+  const estimatedRemainingKm =
+    latestBatteryPercent !== null &&
+    generalAvgKwhPerKm &&
+    generalAvgKwhPerKm > 0
+      ? roundTo(
+          ((latestBatteryPercent / 100) * vehicle.batteryCapacityKwh) /
+            generalAvgKwhPerKm,
+          0
+        )
+      : null;
+
+  const dailyAvgKwhPer100Km =
+    dailyDist > 0 && dailyConsumed > 0
+      ? roundTo((dailyConsumed / dailyDist) * 100, 1)
+      : null;
+  const tripAvgKwhPer100Km =
+    totalTripsDistance > 0 && totalTripsConsumed > 0
+      ? roundTo((totalTripsConsumed / totalTripsDistance) * 100, 1)
+      : null;
+
+  const totalBasis = validChargesCount + validTripsCount;
+  const { level, label } = getConfidence(totalBasis, language);
+
+  return {
+    generalRangeKm,
+    safeGeneralRangeKm,
+    latestBatteryPercent,
+    estimatedRemainingKm,
+    basisChargesCount: validChargesCount,
+    basisTripsCount: validTripsCount,
+    confidenceLevel: level,
+    confidenceLabel: label,
+    tripBuckets,
+    dailyAvgKwhPer100Km,
+    tripAvgKwhPer100Km,
+    bestTrip,
+    highestTrip:
+      bestTrip && highestTrip && bestTrip.title !== highestTrip.title
+        ? highestTrip
+        : null,
+  };
+}
+
+export function computeTripPlanPrediction(
+  plannedDistanceKm: number,
+  startBatteryPercent: number,
+  safetyReservePercent: number,
+  vehicle: Vehicle | undefined,
+  allCharges: ChargeLog[],
+  allTrips: Trip[],
+  language: AppLanguage = 'pt-BR'
+): TripPlanPrediction {
+  const noDataDesc =
+    language === 'en'
+      ? 'Log at least 1 completed trip or 2 charging sessions to compute predictions from your real-world consumption.'
+      : language === 'es'
+      ? 'Registra al menos 1 viaje finalizado o 2 cargas para calcular previsiones basadas en tu consumo real.'
+      : 'Registre ao menos 1 viagem concluída ou 2 recargas para calcular previsões com base no seu consumo real.';
+
+  const empty: TripPlanPrediction = {
+    hasEnoughData: false,
+    basisDescription: noDataDesc,
+    confidenceLevel: 'insufficient',
+    referenceKwhPerKm: null,
+    referenceKwhPer100Km: null,
+    predictedConsumedKwh: null,
+    predictedArrivalPercent: null,
+    needsStop: false,
+    recommendedStops: 0,
+    totalRechargeNeededKwh: 0,
+    kwhPerStop: 0,
+    percentPerStop: 0,
+  };
+
+  if (
+    !vehicle ||
+    plannedDistanceKm <= 0 ||
+    startBatteryPercent < 0 ||
+    startBatteryPercent > 100
+  ) {
+    return empty;
+  }
+
+  const insights = computeInsightsSummary(vehicle, allCharges, allTrips, language);
+  const bucketKey = getBucketKeyForDistance(plannedDistanceKm);
+  const matchingBucket = insights.tripBuckets.find((b) => b.key === bucketKey);
+
+  let refKwhPerKm: number | null = null;
+  let basisDescription = '';
+
+  if (matchingBucket && matchingBucket.avgKwhPerKm !== null) {
+    refKwhPerKm = matchingBucket.avgKwhPerKm;
+    basisDescription =
+      language === 'en'
+        ? `Based on ${matchingBucket.tripsCount} previous trip(s) in "${matchingBucket.label}".`
+        : language === 'es'
+        ? `Basado en ${matchingBucket.tripsCount} viaje(s) anterior(es) en "${matchingBucket.label}".`
+        : `Baseado em ${matchingBucket.tripsCount} viagem(ns) anterior(es) na faixa "${matchingBucket.label.replace('Viagens ', '')}".`;
+  } else if (insights.tripAvgKwhPer100Km !== null) {
+    refKwhPerKm = insights.tripAvgKwhPer100Km / 100;
+    basisDescription =
+      language === 'en'
+        ? `Based on the average of your ${insights.basisTripsCount} completed trip(s) (no specific history in this distance bracket yet).`
+        : language === 'es'
+        ? `Basado en el promedio de tus ${insights.basisTripsCount} viaje(s) finalizado(s) (sin historial específico en este rango).`
+        : `Baseado na média das suas ${insights.basisTripsCount} viagem(ns) concluída(s) (sem histórico específico nesta faixa de distância).`;
+  } else if (insights.generalRangeKm !== null && insights.generalRangeKm > 0) {
+    refKwhPerKm = vehicle.batteryCapacityKwh / insights.generalRangeKm;
+    basisDescription =
+      language === 'en'
+        ? `Based on your overall history of ${insights.basisChargesCount} charging interval(s) (log trips to refine highway predictions).`
+        : language === 'es'
+        ? `Basado en el historial general de ${insights.basisChargesCount} tramo(s) entre cargas (registra viajes para afinar la previsión).`
+        : `Baseado no histórico geral de ${insights.basisChargesCount} trecho(s) entre recargas (registre viagens para refinar a previsão rodoviária).`;
+  } else {
+    return empty;
+  }
+
+  const predictedConsumedKwh = roundTo(plannedDistanceKm * refKwhPerKm, 1);
+  const startKwh = (startBatteryPercent / 100) * vehicle.batteryCapacityKwh;
+  const rawArrivalKwh = startKwh - predictedConsumedKwh;
+  const rawArrivalPercent = (rawArrivalKwh / vehicle.batteryCapacityKwh) * 100;
+  const predictedArrivalPercent = roundTo(rawArrivalPercent, 0);
+
+  const needsStop = rawArrivalPercent < safetyReservePercent;
+  let recommendedStops = 0;
+  let totalRechargeNeededKwh = 0;
+  let kwhPerStop = 0;
+  let percentPerStop = 0;
+
+  if (needsStop) {
+    const deficitKwh =
+      ((safetyReservePercent - rawArrivalPercent) / 100) *
+      vehicle.batteryCapacityKwh;
+    totalRechargeNeededKwh = roundTo(Math.max(1, deficitKwh), 1);
+    // Practical DC fast-charging stop adds ~65% of battery (e.g. 15% -> 80%)
+    const usablePerStopKwh = Math.max(5, vehicle.batteryCapacityKwh * 0.65);
+    recommendedStops = Math.max(
+      1,
+      Math.ceil(totalRechargeNeededKwh / usablePerStopKwh)
+    );
+    kwhPerStop = roundTo(totalRechargeNeededKwh / recommendedStops, 1);
+    percentPerStop = roundTo(
+      (kwhPerStop / vehicle.batteryCapacityKwh) * 100,
+      0
+    );
+  }
+
+  return {
+    hasEnoughData: true,
+    basisDescription,
+    confidenceLevel: insights.confidenceLevel,
+    referenceKwhPerKm: roundTo(refKwhPerKm, 3),
+    referenceKwhPer100Km: roundTo(refKwhPerKm * 100, 1),
+    predictedConsumedKwh,
+    predictedArrivalPercent,
+    needsStop,
+    recommendedStops,
+    totalRechargeNeededKwh,
+    kwhPerStop,
+    percentPerStop,
   };
 }

@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Car, Check, Pencil, Plus, Trash2 } from 'lucide-react';
+import { useSettings } from '../context/SettingsContext';
 import { EV_CATALOG } from '../data/evCatalog';
 import { Vehicle } from '../types/ev';
 import { formatCurrency, formatNumber } from '../utils/calculations';
@@ -20,6 +21,10 @@ export const VehicleView: React.FC<VehicleViewProps> = ({
   onSaveVehicle,
   onDeleteVehicle,
 }) => {
+  const { settings, t, locale, currency } = useSettings();
+  const isCompact = settings.density === 'compact';
+  const sectionPad = isCompact ? 'p-4 sm:p-5' : 'p-4 sm:p-6';
+
   const [editingId, setEditingId] = useState<string | null>(null);
   const [brand, setBrand] = useState('');
   const [model, setModel] = useState('');
@@ -86,7 +91,6 @@ export const VehicleView: React.FC<VehicleViewProps> = ({
   const handleSelectBrand = (selectedBrand: string) => {
     setBrand(selectedBrand);
     setShowBrandSuggestions(false);
-    // Clear model if switching to a brand that doesn't match current model
     const entry = EV_CATALOG.find((b) => b.brand === selectedBrand);
     if (entry && !entry.models.some((m) => m.model === model)) {
       setModel('');
@@ -116,15 +120,15 @@ export const VehicleView: React.FC<VehicleViewProps> = ({
     const parsedCapacity = Number(batteryCapacity.replace(',', '.'));
 
     if (!trimmedBrand) {
-      setFormError('Informe a marca do veículo.');
+      setFormError(t.vehicle.errBrand);
       return;
     }
     if (!trimmedModel) {
-      setFormError('Informe o modelo do veículo.');
+      setFormError(t.vehicle.errModel);
       return;
     }
     if (Number.isNaN(parsedCapacity) || parsedCapacity <= 0 || parsedCapacity > 500) {
-      setFormError('Informe uma capacidade de bateria válida em kW/kWh (ex.: 44,9).');
+      setFormError(t.vehicle.errCapacity);
       return;
     }
 
@@ -132,7 +136,7 @@ export const VehicleView: React.FC<VehicleViewProps> = ({
       ? Number(energyRate.replace(',', '.'))
       : undefined;
     if (parsedRate !== undefined && (Number.isNaN(parsedRate) || parsedRate < 0)) {
-      setFormError('Tarifa de energia inválida.');
+      setFormError(t.vehicle.errRate);
       return;
     }
 
@@ -140,7 +144,7 @@ export const VehicleView: React.FC<VehicleViewProps> = ({
       ? Number(initialOdometer.replace(',', '.'))
       : undefined;
     if (parsedOdo !== undefined && (Number.isNaN(parsedOdo) || parsedOdo < 0)) {
-      setFormError('Odômetro inicial inválido.');
+      setFormError(t.vehicle.errOdometer);
       return;
     }
 
@@ -160,34 +164,35 @@ export const VehicleView: React.FC<VehicleViewProps> = ({
     };
 
     onSaveVehicle(vehicle, Boolean(existing));
-    setSavedNotice(
-      existing
-        ? 'Dados do veículo atualizados e recargas recalculadas.'
-        : 'Veículo cadastrado com sucesso.'
-    );
+    setSavedNotice(existing ? t.vehicle.savedEdit : t.vehicle.savedNew);
     resetForm();
   };
+
+  const inputClass =
+    'mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[var(--accent-solid)] focus:outline-none focus:ring-2 focus:ring-[var(--accent-solid)]/20 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500';
 
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
       {/* Form Column */}
-      <section className="min-w-0 rounded-xl border border-slate-200 bg-white p-4 sm:p-6 lg:col-span-7">
+      <section
+        className={`min-w-0 rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 lg:col-span-7 ${sectionPad}`}
+      >
         <div className="flex items-center justify-between gap-4">
           <div>
-            <h2 className="text-base font-semibold text-slate-900">
-              {editingId ? 'Editar veículo cadastrado' : 'Cadastrar veículo elétrico'}
+            <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
+              {editingId ? t.vehicle.editTitle : t.vehicle.registerTitle}
             </h2>
-            <p className="mt-0.5 text-xs text-slate-500">
-              Escolha nas listas sugeridas para pré-preencher a bateria ou digite livremente qualquer marca, modelo e capacidade.
+            <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+              {t.vehicle.subtitle}
             </p>
           </div>
           {editingId && (
             <button
               type="button"
               onClick={resetForm}
-              className="text-xs font-medium text-slate-600 hover:text-slate-900 whitespace-nowrap shrink-0"
+              className="text-xs font-medium text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100 whitespace-nowrap shrink-0"
             >
-              Cancelar edição
+              {t.vehicle.cancelEdit}
             </button>
           )}
         </div>
@@ -197,9 +202,9 @@ export const VehicleView: React.FC<VehicleViewProps> = ({
           <div className="relative">
             <label
               htmlFor="vehicle-brand"
-              className="block text-xs font-medium text-slate-700"
+              className="block text-xs font-medium text-slate-700 dark:text-slate-300"
             >
-              Marca do veículo
+              {t.vehicle.brandLabel}
             </label>
             <input
               id="vehicle-brand"
@@ -211,12 +216,12 @@ export const VehicleView: React.FC<VehicleViewProps> = ({
               }}
               onFocus={() => setShowBrandSuggestions(true)}
               onBlur={() => setTimeout(() => setShowBrandSuggestions(false), 160)}
-              placeholder="Ex.: BYD, Volvo, Tesla, GWM ou digite outra..."
+              placeholder={t.vehicle.brandPlaceholder}
               autoComplete="off"
-              className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/15"
+              className={inputClass}
             />
             {showBrandSuggestions && filteredBrands.length > 0 && (
-              <div className="absolute z-20 mt-1 max-h-52 w-full overflow-y-auto rounded-lg border border-slate-200 bg-white py-1 shadow-lg">
+              <div className="absolute z-20 mt-1 max-h-52 w-full overflow-y-auto rounded-lg border border-slate-200 bg-white py-1 shadow-lg dark:border-slate-700 dark:bg-slate-800">
                 {filteredBrands.map((b) => (
                   <button
                     key={b.brand}
@@ -225,11 +230,13 @@ export const VehicleView: React.FC<VehicleViewProps> = ({
                       e.preventDefault();
                       handleSelectBrand(b.brand);
                     }}
-                    className="flex w-full items-center justify-between px-3.5 py-2 text-left text-sm text-slate-700 hover:bg-slate-50"
+                    className="flex w-full items-center justify-between px-3.5 py-2 text-left text-sm text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-700"
                   >
-                    <span className="font-medium text-slate-900">{b.brand}</span>
-                    <span className="text-xs text-slate-400">
-                      {b.models.length} modelo(s)
+                    <span className="font-medium text-slate-900 dark:text-slate-100">
+                      {b.brand}
+                    </span>
+                    <span className="text-xs text-slate-400 dark:text-slate-400">
+                      {b.models.length} {t.vehicle.modelsCount}
                     </span>
                   </button>
                 ))}
@@ -241,9 +248,9 @@ export const VehicleView: React.FC<VehicleViewProps> = ({
           <div className="relative">
             <label
               htmlFor="vehicle-model"
-              className="block text-xs font-medium text-slate-700"
+              className="block text-xs font-medium text-slate-700 dark:text-slate-300"
             >
-              Modelo do veículo
+              {t.vehicle.modelLabel}
             </label>
             <input
               id="vehicle-model"
@@ -255,12 +262,12 @@ export const VehicleView: React.FC<VehicleViewProps> = ({
               }}
               onFocus={() => setShowModelSuggestions(true)}
               onBlur={() => setTimeout(() => setShowModelSuggestions(false), 160)}
-              placeholder="Ex.: Dolphin GS, EX30, Model 3 ou digite manualmente..."
+              placeholder={t.vehicle.modelPlaceholder}
               autoComplete="off"
-              className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/15"
+              className={inputClass}
             />
             {showModelSuggestions && filteredModels.length > 0 && (
-              <div className="absolute z-20 mt-1 max-h-56 w-full overflow-y-auto rounded-lg border border-slate-200 bg-white py-1 shadow-lg">
+              <div className="absolute z-20 mt-1 max-h-56 w-full overflow-y-auto rounded-lg border border-slate-200 bg-white py-1 shadow-lg dark:border-slate-700 dark:bg-slate-800">
                 {filteredModels.map((m, idx) => {
                   const brandName = 'brandName' in m ? (m as { brandName: string }).brandName : undefined;
                   return (
@@ -275,13 +282,13 @@ export const VehicleView: React.FC<VehicleViewProps> = ({
                           brandName
                         );
                       }}
-                      className="flex w-full items-center justify-between gap-3 px-3.5 py-2 text-left text-sm text-slate-700 hover:bg-slate-50"
+                      className="flex w-full items-center justify-between gap-3 px-3.5 py-2 text-left text-sm text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-700"
                     >
-                      <span className="truncate font-medium text-slate-900">
+                      <span className="truncate font-medium text-slate-900 dark:text-slate-100">
                         {brandName ? `${brandName} ${m.model}` : m.model}
                       </span>
-                      <span className="font-mono-tabular text-xs text-emerald-700 shrink-0">
-                        {formatNumber(m.batteryCapacityKwh, 1)} kWh
+                      <span className="font-mono-tabular text-xs text-[var(--accent-text)] shrink-0">
+                        {formatNumber(m.batteryCapacityKwh, 1, locale)} kWh
                       </span>
                     </button>
                   );
@@ -295,9 +302,9 @@ export const VehicleView: React.FC<VehicleViewProps> = ({
             <div>
               <label
                 htmlFor="vehicle-capacity"
-                className="block text-xs font-medium text-slate-700"
+                className="block text-xs font-medium text-slate-700 dark:text-slate-300"
               >
-                Capacidade da bateria (kWh / kW)
+                {t.vehicle.capacityLabel}
               </label>
               <input
                 id="vehicle-capacity"
@@ -307,39 +314,39 @@ export const VehicleView: React.FC<VehicleViewProps> = ({
                 max="500"
                 value={batteryCapacity}
                 onChange={(e) => setBatteryCapacity(e.target.value)}
-                placeholder="Ex.: 44.9"
-                className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 font-mono-tabular text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/15"
+                placeholder="44.9"
+                className={`${inputClass} font-mono-tabular`}
               />
-              <p className="mt-1 text-[11px] text-slate-500">
-                Editável manualmente a qualquer momento.
+              <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+                {t.vehicle.capacityHint}
               </p>
             </div>
 
             <div>
               <label
                 htmlFor="vehicle-nickname"
-                className="block text-xs font-medium text-slate-700"
+                className="block text-xs font-medium text-slate-700 dark:text-slate-300"
               >
-                Apelido / Identificação (opcional)
+                {t.vehicle.nicknameLabel}
               </label>
               <input
                 id="vehicle-nickname"
                 type="text"
                 value={nickname}
                 onChange={(e) => setNickname(e.target.value)}
-                placeholder="Ex.: Dolphin Garagem"
-                className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/15"
+                placeholder={t.vehicle.nicknamePlaceholder}
+                className={inputClass}
               />
             </div>
           </div>
 
-          <div className="grid grid-cols-1 gap-4 border-t border-slate-100 pt-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 border-t border-slate-100 pt-4 dark:border-slate-800 sm:grid-cols-2">
             <div>
               <label
                 htmlFor="vehicle-rate"
-                className="block text-xs font-medium text-slate-700"
+                className="block text-xs font-medium text-slate-700 dark:text-slate-300"
               >
-                Tarifa residencial média (R$/kWh, opcional)
+                {t.vehicle.rateLabel} ({currency}/kWh)
               </label>
               <input
                 id="vehicle-rate"
@@ -348,20 +355,20 @@ export const VehicleView: React.FC<VehicleViewProps> = ({
                 min="0"
                 value={energyRate}
                 onChange={(e) => setEnergyRate(e.target.value)}
-                placeholder="Ex.: 0.85"
-                className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 font-mono-tabular text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/15"
+                placeholder="0.85"
+                className={`${inputClass} font-mono-tabular`}
               />
-              <p className="mt-1 text-[11px] text-slate-500">
-                Ajuda a estimar o custo ao registrar recargas.
+              <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+                {t.vehicle.rateHint}
               </p>
             </div>
 
             <div>
               <label
                 htmlFor="vehicle-odometer"
-                className="block text-xs font-medium text-slate-700"
+                className="block text-xs font-medium text-slate-700 dark:text-slate-300"
               >
-                Odômetro de referência (km, opcional)
+                {t.vehicle.odometerLabel}
               </label>
               <input
                 id="vehicle-odometer"
@@ -370,20 +377,20 @@ export const VehicleView: React.FC<VehicleViewProps> = ({
                 min="0"
                 value={initialOdometer}
                 onChange={(e) => setInitialOdometer(e.target.value)}
-                placeholder="Ex.: 12500"
-                className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 font-mono-tabular text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/15"
+                placeholder="12500"
+                className={`${inputClass} font-mono-tabular`}
               />
             </div>
           </div>
 
           {formError && (
-            <div className="rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-700">
+            <div className="rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-700 dark:border-red-900/60 dark:bg-red-950/50 dark:text-red-300">
               {formError}
             </div>
           )}
 
           {savedNotice && (
-            <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-medium text-emerald-800">
+            <div className="rounded-lg border border-[var(--accent-soft-border)] bg-[var(--accent-soft-bg)] px-3.5 py-2.5 text-xs font-medium text-[var(--accent-text)]">
               {savedNotice}
             </div>
           )}
@@ -393,43 +400,45 @@ export const VehicleView: React.FC<VehicleViewProps> = ({
               <button
                 type="button"
                 onClick={resetForm}
-                className="rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap shrink-0"
+                className="rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 whitespace-nowrap shrink-0"
               >
-                Cancelar
+                {t.common.cancel}
               </button>
             )}
             <button
               type="submit"
-              className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-emerald-700 whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-2 rounded-lg bg-[var(--accent-solid)] px-5 py-2.5 text-sm font-medium text-[var(--accent-on-solid)] transition-colors hover:bg-[var(--accent-solid-hover)] whitespace-nowrap shrink-0"
             >
               <Plus className="h-4 w-4" />
-              {editingId ? 'Salvar alterações' : 'Salvar veículo'}
+              {editingId ? t.vehicle.saveChanges : t.vehicle.saveVehicle}
             </button>
           </div>
         </form>
       </section>
 
       {/* Registered Vehicles List */}
-      <section className="min-w-0 rounded-xl border border-slate-200 bg-white p-4 sm:p-6 lg:col-span-5">
-        <h2 className="text-base font-semibold text-slate-900">
-          Veículos cadastrados ({vehicles.length})
+      <section
+        className={`min-w-0 rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 lg:col-span-5 ${sectionPad}`}
+      >
+        <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
+          {t.vehicle.registeredList} ({vehicles.length})
         </h2>
-        <p className="mt-0.5 text-xs text-slate-500">
-          Selecione qual veículo está ativo no painel e nos novos registros.
+        <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+          {t.vehicle.registeredSubtitle}
         </p>
 
         {vehicles.length === 0 ? (
-          <div className="mt-6 flex flex-col items-center justify-center rounded-lg border border-dashed border-slate-200 bg-slate-50/50 px-4 py-12 text-center">
-            <Car className="h-7 w-7 text-slate-400" />
-            <p className="mt-2 text-sm font-medium text-slate-700">
-              Nenhum veículo cadastrado
+          <div className="mt-6 flex flex-col items-center justify-center rounded-lg border border-dashed border-slate-200 bg-slate-50/50 px-4 py-12 text-center dark:border-slate-800 dark:bg-slate-800/40">
+            <Car className="h-7 w-7 text-slate-400 dark:text-slate-500" />
+            <p className="mt-2 text-sm font-medium text-slate-700 dark:text-slate-200">
+              {t.vehicle.emptyTitle}
             </p>
-            <p className="mt-1 text-xs text-slate-500">
-              Preencha os dados ao lado para começar a registrar suas recargas.
+            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+              {t.vehicle.emptyDesc}
             </p>
           </div>
         ) : (
-          <div className="mt-5 divide-y divide-slate-100">
+          <div className="mt-5 divide-y divide-slate-100 dark:divide-slate-800">
             {vehicles.map((v) => {
               const isActive = v.id === activeVehicleId;
               return (
@@ -437,13 +446,13 @@ export const VehicleView: React.FC<VehicleViewProps> = ({
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
-                        <h3 className="truncate text-sm font-semibold text-slate-900">
+                        <h3 className="truncate text-sm font-semibold text-slate-900 dark:text-slate-100">
                           {v.brand} {v.model}
                         </h3>
                       </div>
-                      <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-500">
-                        <span className="font-mono-tabular font-medium text-slate-700">
-                          {formatNumber(v.batteryCapacityKwh, 1)} kWh
+                      <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-500 dark:text-slate-400">
+                        <span className="font-mono-tabular font-medium text-slate-700 dark:text-slate-200">
+                          {formatNumber(v.batteryCapacityKwh, 1, locale)} kWh
                         </span>
                         {v.nickname && (
                           <>
@@ -455,7 +464,7 @@ export const VehicleView: React.FC<VehicleViewProps> = ({
                           <>
                             <span aria-hidden="true">·</span>
                             <span className="font-mono-tabular">
-                              {formatCurrency(v.energyRatePerKwh)}/kWh
+                              {formatCurrency(v.energyRatePerKwh, locale, currency)}/kWh
                             </span>
                           </>
                         )}
@@ -466,16 +475,16 @@ export const VehicleView: React.FC<VehicleViewProps> = ({
                       <button
                         type="button"
                         onClick={() => startEdit(v)}
-                        aria-label={`Editar ${v.brand} ${v.model}`}
-                        className="rounded-lg p-2 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
+                        aria-label={`${t.common.edit} ${v.brand} ${v.model}`}
+                        className="rounded-lg p-2 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 dark:text-slate-500 dark:hover:bg-slate-800 dark:hover:text-slate-200"
                       >
                         <Pencil className="h-4 w-4" />
                       </button>
                       <button
                         type="button"
                         onClick={() => setDeleteTarget(v)}
-                        aria-label={`Excluir ${v.brand} ${v.model}`}
-                        className="rounded-lg p-2 text-slate-400 transition-colors hover:bg-red-50 hover:text-red-600"
+                        aria-label={`${t.common.delete} ${v.brand} ${v.model}`}
+                        className="rounded-lg p-2 text-slate-400 transition-colors hover:bg-red-50 hover:text-red-600 dark:text-slate-500 dark:hover:bg-red-950/60 dark:hover:text-red-400"
                       >
                         <Trash2 className="h-4 w-4" />
                       </button>
@@ -486,14 +495,14 @@ export const VehicleView: React.FC<VehicleViewProps> = ({
                     <button
                       type="button"
                       onClick={() => onSelectVehicle(v.id)}
-                      className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+                      className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
                         isActive
-                          ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
-                          : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                          ? 'border-[var(--accent-soft-border)] bg-[var(--accent-soft-bg)] text-[var(--accent-text)]'
+                          : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700'
                       }`}
                     >
-                      {isActive && <Check className="h-3.5 w-3.5 text-emerald-600" />}
-                      {isActive ? 'Veículo ativo' : 'Selecionar veículo'}
+                      {isActive && <Check className="h-3.5 w-3.5 text-[var(--accent-text)]" />}
+                      {isActive ? t.vehicle.activeBadge : t.vehicle.selectVehicle}
                     </button>
                   </div>
                 </div>
@@ -505,13 +514,13 @@ export const VehicleView: React.FC<VehicleViewProps> = ({
 
       <ConfirmDialog
         open={Boolean(deleteTarget)}
-        title="Excluir veículo?"
+        title={t.vehicle.deleteTitle}
         description={
           deleteTarget
-            ? `Tem certeza que deseja excluir "${deleteTarget.brand} ${deleteTarget.model}"? Todas as recargas e viagens vinculadas a este veículo também serão removidas do armazenamento local.`
+            ? `"${deleteTarget.brand} ${deleteTarget.model}" — ${t.vehicle.deleteDesc}`
             : ''
         }
-        confirmLabel="Excluir veículo"
+        confirmLabel={t.vehicle.deleteConfirm}
         onCancel={() => setDeleteTarget(null)}
         onConfirm={() => {
           if (deleteTarget) {

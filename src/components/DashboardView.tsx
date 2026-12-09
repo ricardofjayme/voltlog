@@ -7,9 +7,9 @@ import {
   Route,
   Sparkles,
 } from 'lucide-react';
+import { useSettings } from '../context/SettingsContext';
 import { ChargeLog, DashboardStats, Trip, Vehicle } from '../types/ev';
 import {
-  CHARGE_TYPE_LABELS,
   computeTripMetrics,
   formatCurrency,
   formatDateTime,
@@ -24,7 +24,9 @@ interface DashboardViewProps {
   charges: ChargeLog[];
   trips: Trip[];
   stats: DashboardStats;
-  onNavigate: (tab: 'dashboard' | 'charges' | 'trips' | 'vehicle' | 'backup') => void;
+  onNavigate: (
+    tab: 'dashboard' | 'charges' | 'trips' | 'insights' | 'vehicle' | 'backup'
+  ) => void;
   onLoadDemo: () => void;
 }
 
@@ -37,63 +39,68 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   onNavigate,
   onLoadDemo,
 }) => {
+  const { settings, t, locale, currency } = useSettings();
+  const isCompact = settings.density === 'compact';
+  const cardPad = isCompact ? 'p-4' : 'p-5';
+  const sectionPad = isCompact ? 'p-3.5 sm:p-4' : 'p-4 sm:p-6';
+
   if (vehicles.length === 0 || !activeVehicle) {
     return (
-      <div className="space-y-6">
-        <section className="rounded-xl border border-slate-200 bg-white p-8 sm:p-10">
+      <div className={isCompact ? 'space-y-4' : 'space-y-6'}>
+        <section className="rounded-xl border border-slate-200 bg-white p-8 dark:border-slate-800 dark:bg-slate-900 sm:p-10">
           <div className="max-w-2xl">
-            <p className="text-xs font-medium text-emerald-700">
-              Armazenamento 100% offline no navegador
+            <p className="text-xs font-medium text-[var(--accent-text)]">
+              {t.dashboard.offlineBadge}
             </p>
-            <h2 className="mt-2 text-2xl font-bold tracking-tight text-slate-900 text-balance sm:text-3xl">
-              Acompanhe o consumo real e as recargas do seu carro elétrico
+            <h2 className="mt-2 text-2xl font-bold tracking-tight text-slate-900 text-balance dark:text-slate-100 sm:text-3xl">
+              {t.dashboard.welcomeTitle}
             </h2>
-            <p className="mt-3 text-sm leading-relaxed text-slate-600 sm:text-base">
-              Cadastre a capacidade da bateria do seu veículo, registre suas recargas por porcentagem e odômetro, e acompanhe viagens completas com cálculo exato de energia consumida por quilômetro.
+            <p className="mt-3 text-sm leading-relaxed text-slate-600 dark:text-slate-400 sm:text-base">
+              {t.dashboard.welcomeDesc}
             </p>
             <div className="mt-6 flex flex-wrap items-center gap-3">
               <button
                 type="button"
                 onClick={() => onNavigate('vehicle')}
-                className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-emerald-700 whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-2 rounded-lg bg-[var(--accent-solid)] px-4 py-2.5 text-sm font-medium text-[var(--accent-on-solid)] transition-colors hover:bg-[var(--accent-solid-hover)] whitespace-nowrap shrink-0"
               >
                 <Car className="h-4 w-4" />
-                Cadastrar meu veículo
+                {t.dashboard.ctaRegisterVehicle}
               </button>
               <button
                 type="button"
                 onClick={onLoadDemo}
-                className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 whitespace-nowrap shrink-0"
               >
-                <Sparkles className="h-4 w-4 text-slate-500" />
-                Carregar exemplo para explorar
+                <Sparkles className="h-4 w-4 text-slate-500 dark:text-slate-400" />
+                {t.dashboard.ctaLoadDemo}
               </button>
             </div>
           </div>
 
-          <div className="mt-8 grid gap-6 border-t border-slate-100 pt-8 sm:grid-cols-3">
+          <div className="mt-8 grid gap-6 border-t border-slate-100 pt-8 dark:border-slate-800 sm:grid-cols-3">
             <div>
-              <h3 className="text-sm font-semibold text-slate-900">
-                1. Cadastro flexível
+              <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                {t.dashboard.step1Title}
               </h3>
-              <p className="mt-1 text-xs leading-relaxed text-slate-500">
-                Escolha marca e modelo da lista com bateria pré-preenchida ou edite qualquer campo manualmente.
+              <p className="mt-1 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+                {t.dashboard.step1Desc}
               </p>
             </div>
             <div>
-              <h3 className="text-sm font-semibold text-slate-900">
-                2. Recargas inteligentes
+              <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                {t.dashboard.step2Title}
               </h3>
-              <p className="mt-1 text-xs leading-relaxed text-slate-500">
-                Informe % inicial, % final e KM atual. O app calcula kWh adicionados, kWh consumidos e distância percorrida.
+              <p className="mt-1 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+                {t.dashboard.step2Desc}
               </p>
             </div>
             <div>
-              <h3 className="text-sm font-semibold text-slate-900">
-                3. Viagens e backup
+              <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                {t.dashboard.step3Title}
               </h3>
-              <p className="mt-1 text-xs leading-relaxed text-slate-500">
-                Vincule recargas feitas no trajeto a uma viagem ativa e faça backup em JSON, CSV ou Google Drive.
+              <p className="mt-1 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+                {t.dashboard.step3Desc}
               </p>
             </div>
           </div>
@@ -106,7 +113,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     charges.filter((c) => c.vehicleId === activeVehicle.id)
   ).reverse();
   const activeTrip = trips.find(
-    (t) => t.vehicleId === activeVehicle.id && t.status === 'active'
+    (tItem) => tItem.vehicleId === activeVehicle.id && tItem.status === 'active'
   );
   const activeTripMetrics = activeTrip
     ? computeTripMetrics(activeTrip, activeVehicle, charges)
@@ -114,7 +121,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
   const recentCharges = vehicleCharges.slice(0, 5);
   const recentCompletedTrips = trips
-    .filter((t) => t.vehicleId === activeVehicle.id && t.status === 'completed')
+    .filter((tItem) => tItem.vehicleId === activeVehicle.id && tItem.status === 'completed')
     .sort(
       (a, b) =>
         new Date(b.endTimestamp || b.startTimestamp).getTime() -
@@ -123,23 +130,23 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     .slice(0, 3);
 
   return (
-    <div className="space-y-6">
+    <div className={isCompact ? 'space-y-4' : 'space-y-6'}>
       {/* Active Trip Banner */}
       {activeTrip && activeTripMetrics && (
-        <section className="flex flex-col justify-between gap-4 rounded-xl border border-emerald-200 bg-emerald-50/60 p-5 sm:flex-row sm:items-center">
+        <section className="flex flex-col justify-between gap-4 rounded-xl border border-[var(--accent-soft-border)] bg-[var(--accent-soft-bg)] p-5 sm:flex-row sm:items-center">
           <div>
-            <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-emerald-800">
-              <span>Viagem em andamento</span>
+            <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-[var(--accent-text)]">
+              <span>{t.dashboard.activeTripLabel}</span>
               <span aria-hidden="true">·</span>
               <span className="font-mono-tabular">
-                Início em {formatNumber(activeTrip.startOdometerKm, 0)} km ({activeTrip.startBatteryPercent}%)
+                {t.dashboard.startAt} {formatNumber(activeTrip.startOdometerKm, 0, locale)} km ({activeTrip.startBatteryPercent}%)
               </span>
               <span aria-hidden="true">·</span>
               <span className="font-mono-tabular">
-                {activeTripMetrics.linkedCharges.length} recarga(s) vinculada(s) ({formatNumber(activeTripMetrics.totalAddedKwh, 1)} kWh)
+                {activeTripMetrics.linkedCharges.length} {t.dashboard.linkedChargesCount} ({formatNumber(activeTripMetrics.totalAddedKwh, 1, locale)} kWh)
               </span>
             </div>
-            <h2 className="mt-1 text-base font-semibold text-slate-900">
+            <h2 className="mt-1 text-base font-semibold text-slate-900 dark:text-slate-100">
               {activeTrip.title}
             </h2>
           </div>
@@ -148,72 +155,88 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             <button
               type="button"
               onClick={() => onNavigate('charges')}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-300 bg-white px-3.5 py-2 text-xs font-medium text-emerald-800 transition-colors hover:bg-emerald-50 whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--accent-soft-border)] bg-white px-3.5 py-2 text-xs font-medium text-[var(--accent-text)] transition-colors hover:bg-slate-50 dark:bg-slate-900 dark:hover:bg-slate-800 whitespace-nowrap shrink-0"
             >
               <Plus className="h-3.5 w-3.5" />
-              Registrar recarga na viagem
+              {t.dashboard.logChargeInTrip}
             </button>
             <button
               type="button"
               onClick={() => onNavigate('trips')}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 py-2 text-xs font-medium text-white transition-colors hover:bg-emerald-700 whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent-solid)] px-3.5 py-2 text-xs font-medium text-[var(--accent-on-solid)] transition-colors hover:bg-[var(--accent-solid-hover)] whitespace-nowrap shrink-0"
             >
               <Route className="h-3.5 w-3.5" />
-              Encerrar viagem
+              {t.dashboard.finishTrip}
             </button>
           </div>
         </section>
       )}
 
       {/* Primary KPI Grid */}
-      <section aria-label="Estatísticas principais" className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="rounded-xl border border-slate-200 bg-white p-5">
-          <p className="text-xs font-medium text-slate-500">Média de kW por KM</p>
-          <p className="mt-2 font-mono-tabular text-2xl font-semibold tracking-tight text-slate-900">
-            {stats.avgKwhPerKm !== null ? `${formatNumber(stats.avgKwhPerKm, 3)}` : '—'}
-            <span className="ml-1.5 text-sm font-normal text-slate-500">kWh/km</span>
+      <section aria-label="Main stats" className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className={`rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 ${cardPad}`}>
+          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+            {t.dashboard.avgKwhPerKm}
           </p>
-          <p className="mt-2 text-xs text-slate-500 font-mono-tabular">
+          <p className="mt-2 font-mono-tabular text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">
+            {stats.avgKwhPerKm !== null ? `${formatNumber(stats.avgKwhPerKm, 3, locale)}` : '—'}
+            <span className="ml-1.5 text-sm font-normal text-slate-500 dark:text-slate-400">
+              kWh/km
+            </span>
+          </p>
+          <p className="mt-2 font-mono-tabular text-xs text-slate-500 dark:text-slate-400">
             {stats.avgKmPerKwh !== null
-              ? `Equivale a ${formatNumber(stats.avgKmPerKwh, 2)} km/kWh`
-              : 'Aguardando 2ª recarga ou viagem'}
+              ? `${t.dashboard.equivKmPerKwh} ${formatNumber(stats.avgKmPerKwh, 2, locale)} km/kWh`
+              : t.dashboard.awaitingData}
           </p>
         </div>
 
-        <div className="rounded-xl border border-slate-200 bg-white p-5">
-          <p className="text-xs font-medium text-slate-500">kW a cada 100 KM</p>
-          <p className="mt-2 font-mono-tabular text-2xl font-semibold tracking-tight text-slate-900">
-            {stats.avgKwhPer100Km !== null ? `${formatNumber(stats.avgKwhPer100Km, 1)}` : '—'}
-            <span className="ml-1.5 text-sm font-normal text-slate-500">kWh/100km</span>
+        <div className={`rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 ${cardPad}`}>
+          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+            {t.dashboard.kwhPer100Km}
           </p>
-          <p className="mt-2 text-xs text-slate-500 font-mono-tabular">
+          <p className="mt-2 font-mono-tabular text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">
+            {stats.avgKwhPer100Km !== null ? `${formatNumber(stats.avgKwhPer100Km, 1, locale)}` : '—'}
+            <span className="ml-1.5 text-sm font-normal text-slate-500 dark:text-slate-400">
+              kWh/100km
+            </span>
+          </p>
+          <p className="mt-2 font-mono-tabular text-xs text-slate-500 dark:text-slate-400">
             {stats.avgCostPer100Km !== null
-              ? `Custo médio: ${formatCurrency(stats.avgCostPer100Km)} / 100 km`
-              : `${formatNumber(stats.totalDistanceKm, 0)} km analisados`}
+              ? `${t.dashboard.avgCostPer100Km} ${formatCurrency(stats.avgCostPer100Km, locale, currency)} / 100 km`
+              : `${formatNumber(stats.totalDistanceKm, 0, locale)} ${t.dashboard.kmAnalyzed}`}
           </p>
         </div>
 
-        <div className="rounded-xl border border-slate-200 bg-white p-5">
-          <p className="text-xs font-medium text-slate-500">Média de consumo mensal</p>
-          <p className="mt-2 font-mono-tabular text-2xl font-semibold tracking-tight text-slate-900">
+        <div className={`rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 ${cardPad}`}>
+          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+            {t.dashboard.avgMonthlyConsumption}
+          </p>
+          <p className="mt-2 font-mono-tabular text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">
             {stats.avgMonthlyConsumedKwh > 0
-              ? formatNumber(stats.avgMonthlyConsumedKwh, 1)
+              ? formatNumber(stats.avgMonthlyConsumedKwh, 1, locale)
               : '—'}
-            <span className="ml-1.5 text-sm font-normal text-slate-500">kWh/mês</span>
+            <span className="ml-1.5 text-sm font-normal text-slate-500 dark:text-slate-400">
+              kWh/mês
+            </span>
           </p>
-          <p className="mt-2 text-xs text-slate-500 font-mono-tabular">
-            Total consumido: {formatNumber(stats.totalConsumedKwh, 1)} kWh
+          <p className="mt-2 font-mono-tabular text-xs text-slate-500 dark:text-slate-400">
+            {t.dashboard.totalConsumed} {formatNumber(stats.totalConsumedKwh, 1, locale)} kWh
           </p>
         </div>
 
-        <div className="rounded-xl border border-slate-200 bg-white p-5">
-          <p className="text-xs font-medium text-slate-500">Energia recarregada</p>
-          <p className="mt-2 font-mono-tabular text-2xl font-semibold tracking-tight text-slate-900">
-            {formatNumber(stats.totalAddedKwh, 1)}
-            <span className="ml-1.5 text-sm font-normal text-slate-500">kWh</span>
+        <div className={`rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 ${cardPad}`}>
+          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+            {t.dashboard.energyCharged}
           </p>
-          <p className="mt-2 text-xs text-slate-500 font-mono-tabular">
-            {stats.totalChargesCount} recarga(s) · {stats.completedTripsCount} viagem(ns)
+          <p className="mt-2 font-mono-tabular text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">
+            {formatNumber(stats.totalAddedKwh, 1, locale)}
+            <span className="ml-1.5 text-sm font-normal text-slate-500 dark:text-slate-400">
+              kWh
+            </span>
+          </p>
+          <p className="mt-2 font-mono-tabular text-xs text-slate-500 dark:text-slate-400">
+            {stats.totalChargesCount} · {stats.completedTripsCount} ({t.dashboard.chargesAndTrips})
           </p>
         </div>
       </section>
@@ -223,89 +246,91 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
       {/* Recent Charges + Charge Breakdown / Trips */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        <section className="min-w-0 rounded-xl border border-slate-200 bg-white p-4 sm:p-6 lg:col-span-2">
+        <section
+          className={`min-w-0 rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 lg:col-span-2 ${sectionPad}`}
+        >
           <div className="flex items-center justify-between gap-4">
             <div>
-              <h2 className="text-base font-semibold text-slate-900">
-                Recargas recentes
+              <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
+                {t.dashboard.recentCharges}
               </h2>
-              <p className="mt-0.5 text-xs text-slate-500">
-                {activeVehicle.brand} {activeVehicle.model} · Bateria de{' '}
+              <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                {activeVehicle.brand} {activeVehicle.model} · {t.dashboard.batteryOf}{' '}
                 <span className="font-mono-tabular">
-                  {formatNumber(activeVehicle.batteryCapacityKwh, 1)} kWh
+                  {formatNumber(activeVehicle.batteryCapacityKwh, 1, locale)} kWh
                 </span>
               </p>
             </div>
             <button
               type="button"
               onClick={() => onNavigate('charges')}
-              className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700 hover:text-emerald-800 whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1 text-xs font-medium text-[var(--accent-text)] hover:underline whitespace-nowrap shrink-0"
             >
-              Ver todas
+              {t.dashboard.seeAll}
               <ArrowRight className="h-3.5 w-3.5" />
             </button>
           </div>
 
           {recentCharges.length === 0 ? (
-            <div className="mt-6 flex flex-col items-center justify-center rounded-lg border border-dashed border-slate-200 bg-slate-50/50 py-10 text-center">
-              <BatteryCharging className="h-6 w-6 text-slate-400" />
-              <p className="mt-2 text-sm font-medium text-slate-700">
-                Nenhuma recarga registrada para este veículo
+            <div className="mt-6 flex flex-col items-center justify-center rounded-lg border border-dashed border-slate-200 bg-slate-50/50 py-10 text-center dark:border-slate-800 dark:bg-slate-800/40">
+              <BatteryCharging className="h-6 w-6 text-slate-400 dark:text-slate-500" />
+              <p className="mt-2 text-sm font-medium text-slate-700 dark:text-slate-200">
+                {t.dashboard.noChargesForVehicle}
               </p>
               <button
                 type="button"
                 onClick={() => onNavigate('charges')}
-                className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 py-2 text-xs font-medium text-white hover:bg-emerald-700"
+                className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent-solid)] px-3.5 py-2 text-xs font-medium text-[var(--accent-on-solid)] hover:bg-[var(--accent-solid-hover)]"
               >
                 <Plus className="h-3.5 w-3.5" />
-                Registrar primeira recarga
+                {t.dashboard.logFirstCharge}
               </button>
             </div>
           ) : (
             <div className="mt-4 overflow-x-auto">
               <table className="w-full text-left text-sm">
                 <thead>
-                  <tr className="border-b border-slate-200 text-xs font-medium text-slate-500">
-                    <th className="py-2.5 pr-4">Data</th>
-                    <th className="py-2.5 px-3 text-right">Bateria</th>
-                    <th className="py-2.5 px-3 text-right">Adicionado</th>
-                    <th className="py-2.5 px-3 text-right">Consumido</th>
-                    <th className="py-2.5 pl-3 text-right">Distância</th>
+                  <tr className="border-b border-slate-200 text-xs font-medium text-slate-500 dark:border-slate-800 dark:text-slate-400">
+                    <th className="py-2.5 pr-4">{t.dashboard.colDate}</th>
+                    <th className="py-2.5 px-3 text-right">{t.dashboard.colBattery}</th>
+                    <th className="py-2.5 px-3 text-right">{t.dashboard.colAdded}</th>
+                    <th className="py-2.5 px-3 text-right">{t.dashboard.colConsumed}</th>
+                    <th className="py-2.5 pl-3 text-right">{t.dashboard.colDistance}</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                   {recentCharges.map((c) => (
-                    <tr key={c.id} className="hover:bg-slate-50/70">
+                    <tr key={c.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/50">
                       <td className="py-3 pr-4">
-                        <div className="font-medium text-slate-800">
-                          {formatDateTime(c.timestamp)}
+                        <div className="font-medium text-slate-800 dark:text-slate-200">
+                          {formatDateTime(c.timestamp, locale)}
                         </div>
-                        <div className="mt-0.5 text-xs text-slate-500">
+                        <div className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
                           <span className="font-mono-tabular">
-                            {formatNumber(c.odometerKm, 0)} km
+                            {formatNumber(c.odometerKm, 0, locale)} km
                           </span>
                           {c.chargeType && (
                             <>
                               <span className="mx-1.5" aria-hidden="true">·</span>
-                              <span>{CHARGE_TYPE_LABELS[c.chargeType]}</span>
+                              <span>{t.chargeTypes[c.chargeType]}</span>
                             </>
                           )}
                         </div>
                       </td>
-                      <td className="py-3 px-3 text-right font-mono-tabular text-slate-700">
+                      <td className="py-3 px-3 text-right font-mono-tabular text-slate-700 dark:text-slate-300">
                         {c.startPercent}% → {c.endPercent}%
                       </td>
-                      <td className="py-3 px-3 text-right font-mono-tabular font-medium text-emerald-700">
-                        +{formatNumber(c.kwhAdded, 1)} kWh
+                      <td className="py-3 px-3 text-right font-mono-tabular font-medium text-[var(--accent-text)]">
+                        +{formatNumber(c.kwhAdded, 1, locale)} kWh
                       </td>
-                      <td className="py-3 px-3 text-right font-mono-tabular text-slate-700">
+                      <td className="py-3 px-3 text-right font-mono-tabular text-slate-700 dark:text-slate-300">
                         {c.kwhConsumedSinceLast !== null
-                          ? `${formatNumber(c.kwhConsumedSinceLast, 1)} kWh`
-                          : 'Base'}
+                          ? `${formatNumber(c.kwhConsumedSinceLast, 1, locale)} kWh`
+                          : t.common.base}
                       </td>
-                      <td className="py-3 pl-3 text-right font-mono-tabular text-slate-700">
+                      <td className="py-3 pl-3 text-right font-mono-tabular text-slate-700 dark:text-slate-300">
                         {c.distanceSinceLastKm !== null
-                          ? `${formatNumber(c.distanceSinceLastKm, 0)} km`
+                          ? `${formatNumber(c.distanceSinceLastKm, 0, locale)} km`
                           : '—'}
                       </td>
                     </tr>
@@ -316,15 +341,17 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           )}
         </section>
 
-        <section className="min-w-0 rounded-xl border border-slate-200 bg-white p-4 sm:p-6">
-          <h2 className="text-base font-semibold text-slate-900">
-            Fontes de recarga & viagens
+        <section
+          className={`min-w-0 rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 ${sectionPad}`}
+        >
+          <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
+            {t.dashboard.sourcesAndTrips}
           </h2>
 
           <div className="mt-4 space-y-4">
             {stats.chargeTypeBreakdown.length === 0 ? (
-              <p className="text-xs text-slate-500">
-                Quando você registrar recargas, verá aqui a proporção entre carregador residencial, wallbox e eletroposto rápido.
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                {t.dashboard.sourcesEmpty}
               </p>
             ) : (
               <div className="space-y-3">
@@ -336,16 +363,16 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   return (
                     <div key={item.type}>
                       <div className="flex items-center justify-between text-xs">
-                        <span className="font-medium text-slate-700">
-                          {item.label}
+                        <span className="font-medium text-slate-700 dark:text-slate-300">
+                          {t.chargeTypes[item.type]}
                         </span>
-                        <span className="font-mono-tabular text-slate-600">
-                          {formatNumber(item.kwhAdded, 1)} kWh ({pct}%)
+                        <span className="font-mono-tabular text-slate-600 dark:text-slate-400">
+                          {formatNumber(item.kwhAdded, 1, locale)} kWh ({pct}%)
                         </span>
                       </div>
-                      <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
+                      <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
                         <div
-                          className="h-full rounded-full bg-emerald-500"
+                          className="h-full rounded-full bg-[var(--accent-bar)]"
                           style={{ width: `${pct}%` }}
                         />
                       </div>
@@ -355,23 +382,23 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               </div>
             )}
 
-            <div className="border-t border-slate-100 pt-4">
+            <div className="border-t border-slate-100 pt-4 dark:border-slate-800">
               <div className="flex items-center justify-between">
-                <h3 className="text-xs font-semibold text-slate-700">
-                  Últimas viagens encerradas
+                <h3 className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  {t.dashboard.recentCompletedTrips}
                 </h3>
                 <button
                   type="button"
                   onClick={() => onNavigate('trips')}
-                  className="text-xs font-medium text-emerald-700 hover:text-emerald-800"
+                  className="text-xs font-medium text-[var(--accent-text)] hover:underline"
                 >
-                  Abrir viagens
+                  {t.dashboard.openTrips}
                 </button>
               </div>
 
               {recentCompletedTrips.length === 0 ? (
-                <p className="mt-2 text-xs text-slate-500">
-                  Nenhuma viagem concluída ainda.
+                <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
+                  {t.dashboard.noCompletedTrips}
                 </p>
               ) : (
                 <div className="mt-3 space-y-3">
@@ -380,18 +407,18 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     return (
                       <div
                         key={trip.id}
-                        className="border-b border-slate-100 pb-2.5 last:border-b-0 last:pb-0"
+                        className="border-b border-slate-100 pb-2.5 last:border-b-0 last:pb-0 dark:border-slate-800"
                       >
-                        <div className="text-xs font-medium text-slate-800">
+                        <div className="text-xs font-medium text-slate-800 dark:text-slate-200">
                           {trip.title}
                         </div>
-                        <div className="mt-1 flex flex-wrap items-center gap-1.5 font-mono-tabular text-xs text-slate-500">
-                          <span>{formatNumber(m.distanceKm, 0)} km</span>
+                        <div className="mt-1 flex flex-wrap items-center gap-1.5 font-mono-tabular text-xs text-slate-500 dark:text-slate-400">
+                          <span>{formatNumber(m.distanceKm, 0, locale)} km</span>
                           <span aria-hidden="true">·</span>
-                          <span>{formatNumber(m.totalConsumedKwh, 1)} kWh</span>
+                          <span>{formatNumber(m.totalConsumedKwh, 1, locale)} kWh</span>
                           <span aria-hidden="true">·</span>
-                          <span className="font-medium text-emerald-700">
-                            {formatNumber(m.kwhPer100Km, 1)} kWh/100km
+                          <span className="font-medium text-[var(--accent-text)]">
+                            {formatNumber(m.kwhPer100Km, 1, locale)} kWh/100km
                           </span>
                         </div>
                       </div>

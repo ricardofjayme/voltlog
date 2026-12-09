@@ -6,9 +6,9 @@ import {
   Search,
   Trash2,
 } from 'lucide-react';
+import { useSettings } from '../context/SettingsContext';
 import { ChargeLog, ChargeType, Trip, Vehicle } from '../types/ev';
 import {
-  CHARGE_TYPE_LABELS,
   formatCurrency,
   formatDateTime,
   formatNumber,
@@ -32,6 +32,8 @@ function toLocalDateTimeInput(iso?: string): string {
   return new Date(d.getTime() - tzOffset).toISOString().slice(0, 16);
 }
 
+const CHARGE_TYPE_KEYS: ChargeType[] = ['ac_home', 'wallbox', 'dc_fast', 'free', 'other'];
+
 export const ChargesView: React.FC<ChargesViewProps> = ({
   activeVehicle,
   charges,
@@ -40,6 +42,10 @@ export const ChargesView: React.FC<ChargesViewProps> = ({
   onDeleteCharge,
   onGoToVehicle,
 }) => {
+  const { settings, t, locale, currency } = useSettings();
+  const isCompact = settings.density === 'compact';
+  const sectionPad = isCompact ? 'p-4 sm:p-5' : 'p-4 sm:p-6';
+
   const vehicleCharges = useMemo(
     () =>
       activeVehicle
@@ -53,13 +59,13 @@ export const ChargesView: React.FC<ChargesViewProps> = ({
   const vehicleTrips = useMemo(
     () =>
       activeVehicle
-        ? trips.filter((t) => t.vehicleId === activeVehicle.id)
+        ? trips.filter((tr) => tr.vehicleId === activeVehicle.id)
         : [],
     [trips, activeVehicle]
   );
 
   const activeTrip = useMemo(
-    () => vehicleTrips.find((t) => t.status === 'active') || null,
+    () => vehicleTrips.find((tr) => tr.status === 'active') || null,
     [vehicleTrips]
   );
 
@@ -86,7 +92,6 @@ export const ChargesView: React.FC<ChargesViewProps> = ({
   const [typeFilter, setTypeFilter] = useState<ChargeType | 'all'>('all');
   const [deleteTarget, setDeleteTarget] = useState<ChargeLog | null>(null);
 
-  // Sync default trip link when activeTrip changes & not editing
   React.useEffect(() => {
     if (!editingId) {
       setLinkActiveTrip(Boolean(activeTrip));
@@ -150,20 +155,20 @@ export const ChargesView: React.FC<ChargesViewProps> = ({
 
   if (!activeVehicle) {
     return (
-      <section className="rounded-xl border border-slate-200 bg-white p-8 text-center">
-        <BatteryCharging className="mx-auto h-8 w-8 text-slate-400" />
-        <h2 className="mt-3 text-base font-semibold text-slate-900">
-          Cadastre um veículo primeiro
+      <section className="rounded-xl border border-slate-200 bg-white p-8 text-center dark:border-slate-800 dark:bg-slate-900">
+        <BatteryCharging className="mx-auto h-8 w-8 text-slate-400 dark:text-slate-500" />
+        <h2 className="mt-3 text-base font-semibold text-slate-900 dark:text-slate-100">
+          {t.charges.needVehicleTitle}
         </h2>
-        <p className="mt-1 text-sm text-slate-500">
-          Para calcular os kWh adicionados e consumidos automaticamente, o aplicativo precisa saber a capacidade da bateria do seu carro.
+        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+          {t.charges.needVehicleDesc}
         </p>
         <button
           type="button"
           onClick={onGoToVehicle}
-          className="mt-5 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700"
+          className="mt-5 rounded-lg bg-[var(--accent-solid)] px-4 py-2 text-sm font-medium text-[var(--accent-on-solid)] hover:bg-[var(--accent-solid-hover)]"
         >
-          Ir para cadastro do veículo
+          {t.charges.goToVehicle}
         </button>
       </section>
     );
@@ -223,24 +228,24 @@ export const ChargesView: React.FC<ChargesViewProps> = ({
     const odo = Number(odometerKm.replace(',', '.'));
 
     if (startPercent === '' || Number.isNaN(s) || s < 0 || s > 100) {
-      setFormError('Informe a % inicial da bateria entre 0 e 100.');
+      setFormError(t.charges.errStartPct);
       return;
     }
     if (endPercent === '' || Number.isNaN(end) || end < 0 || end > 100) {
-      setFormError('Informe a % final da bateria entre 0 e 100.');
+      setFormError(t.charges.errEndPct);
       return;
     }
     if (end < s) {
-      setFormError('A % final da bateria deve ser maior ou igual à % inicial.');
+      setFormError(t.charges.errEndLessStart);
       return;
     }
     if (odometerKm === '' || Number.isNaN(odo) || odo < 0) {
-      setFormError('Informe a quilometragem (KM) atual do veículo.');
+      setFormError(t.charges.errOdometer);
       return;
     }
     if (referencePreviousCharge && odo < referencePreviousCharge.odometerKm) {
       setFormError(
-        `A quilometragem informada (${formatNumber(odo, 0)} km) é menor que o último registro (${formatNumber(referencePreviousCharge.odometerKm, 0)} km).`
+        `${t.charges.errOdometerLower} (${formatNumber(referencePreviousCharge.odometerKm, 0, locale)} km)`
       );
       return;
     }
@@ -252,7 +257,7 @@ export const ChargesView: React.FC<ChargesViewProps> = ({
         ? Number(cost.replace(',', '.'))
         : null;
     if (parsedCost !== null && (Number.isNaN(parsedCost) || parsedCost < 0)) {
-      setFormError('Informe um valor de custo válido.');
+      setFormError(t.charges.errCost);
       return;
     }
 
@@ -291,21 +296,21 @@ export const ChargesView: React.FC<ChargesViewProps> = ({
 
     onSaveCharge(newCharge);
     setSavedBanner(
-      `Recarga salva: +${formatNumber(kwhAdded, 2)} kWh adicionados${
+      `+${formatNumber(kwhAdded, 2, locale)} ${t.charges.savedSummaryAdded}${
         preview?.kwhConsumed !== null && preview?.kwhConsumed !== undefined
-          ? ` · ${formatNumber(preview.kwhConsumed, 2)} kWh consumidos`
+          ? ` · ${formatNumber(preview.kwhConsumed, 2, locale)} ${t.charges.savedSummaryConsumed}`
           : ''
       }${
         preview?.distanceKm !== null && preview?.distanceKm !== undefined
-          ? ` · ${formatNumber(preview.distanceKm, 0)} km percorridos`
+          ? ` · ${formatNumber(preview.distanceKm, 0, locale)} ${t.charges.savedSummaryDist}`
           : ''
-      }.`
+      }`
     );
     resetForm();
   };
 
   const tripNameMap = useMemo(
-    () => new Map(vehicleTrips.map((t) => [t.id, t.title])),
+    () => new Map(vehicleTrips.map((tr) => [tr.id, tr.title])),
     [vehicleTrips]
   );
 
@@ -328,25 +333,31 @@ export const ChargesView: React.FC<ChargesViewProps> = ({
       });
   }, [vehicleCharges, typeFilter, searchQuery, tripNameMap]);
 
+  const inputClass =
+    'mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[var(--accent-solid)] focus:outline-none focus:ring-2 focus:ring-[var(--accent-solid)]/20 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500';
+
   return (
-    <div className="space-y-6">
+    <div className={isCompact ? 'space-y-4' : 'space-y-6'}>
       {/* Registration Form + Real-time Preview */}
-      <section className="rounded-xl border border-slate-200 bg-white p-6">
+      <section
+        className={`rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 ${sectionPad}`}
+      >
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <h2 className="text-base font-semibold text-slate-900">
-              {editingId ? 'Editar recarga' : 'Registrar nova recarga'}
+            <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
+              {editingId ? t.charges.editTitle : t.charges.newTitle}
             </h2>
-            <p className="mt-0.5 text-xs text-slate-500">
-              {activeVehicle.brand} {activeVehicle.model} · Capacidade de{' '}
-              <span className="font-mono-tabular font-medium text-slate-700">
-                {formatNumber(activeVehicle.batteryCapacityKwh, 1)} kWh
+            <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+              {activeVehicle.brand} {activeVehicle.model} · {t.charges.capacityLabel}{' '}
+              <span className="font-mono-tabular font-medium text-slate-700 dark:text-slate-200">
+                {formatNumber(activeVehicle.batteryCapacityKwh, 1, locale)} kWh
               </span>
               {referencePreviousCharge && (
                 <>
-                  {' · '}Último registro:{' '}
+                  {' · '}
+                  {t.charges.lastRecord}{' '}
                   <span className="font-mono-tabular">
-                    {formatNumber(referencePreviousCharge.odometerKm, 0)} km ({referencePreviousCharge.endPercent}%)
+                    {formatNumber(referencePreviousCharge.odometerKm, 0, locale)} km ({referencePreviousCharge.endPercent}%)
                   </span>
                 </>
               )}
@@ -356,9 +367,9 @@ export const ChargesView: React.FC<ChargesViewProps> = ({
             <button
               type="button"
               onClick={resetForm}
-              className="text-xs font-medium text-slate-600 hover:text-slate-900"
+              className="text-xs font-medium text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
             >
-              Cancelar edição
+              {t.vehicle.cancelEdit}
             </button>
           )}
         </div>
@@ -368,9 +379,9 @@ export const ChargesView: React.FC<ChargesViewProps> = ({
             <div>
               <label
                 htmlFor="charge-start-pct"
-                className="block text-xs font-medium text-slate-700"
+                className="block text-xs font-medium text-slate-700 dark:text-slate-300"
               >
-                Bateria no início (%)
+                {t.charges.startPctLabel}
               </label>
               <input
                 id="charge-start-pct"
@@ -380,17 +391,17 @@ export const ChargesView: React.FC<ChargesViewProps> = ({
                 max="100"
                 value={startPercent}
                 onChange={(e) => setStartPercent(e.target.value)}
-                placeholder="Ex.: 20"
-                className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 font-mono-tabular text-sm text-slate-900 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/15"
+                placeholder="20"
+                className={`${inputClass} font-mono-tabular`}
               />
             </div>
 
             <div>
               <label
                 htmlFor="charge-end-pct"
-                className="block text-xs font-medium text-slate-700"
+                className="block text-xs font-medium text-slate-700 dark:text-slate-300"
               >
-                Bateria no final (%)
+                {t.charges.endPctLabel}
               </label>
               <input
                 id="charge-end-pct"
@@ -400,17 +411,17 @@ export const ChargesView: React.FC<ChargesViewProps> = ({
                 max="100"
                 value={endPercent}
                 onChange={(e) => setEndPercent(e.target.value)}
-                placeholder="Ex.: 90"
-                className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 font-mono-tabular text-sm text-slate-900 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/15"
+                placeholder="90"
+                className={`${inputClass} font-mono-tabular`}
               />
             </div>
 
             <div>
               <label
                 htmlFor="charge-odometer"
-                className="block text-xs font-medium text-slate-700"
+                className="block text-xs font-medium text-slate-700 dark:text-slate-300"
               >
-                KM atual do veículo
+                {t.charges.odometerLabel}
               </label>
               <input
                 id="charge-odometer"
@@ -421,33 +432,33 @@ export const ChargesView: React.FC<ChargesViewProps> = ({
                 onChange={(e) => setOdometerKm(e.target.value)}
                 placeholder={
                   referencePreviousCharge
-                    ? `Maior que ${referencePreviousCharge.odometerKm}`
-                    : 'Ex.: 15420'
+                    ? `> ${referencePreviousCharge.odometerKm}`
+                    : '15420'
                 }
-                className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 font-mono-tabular text-sm text-slate-900 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/15"
+                className={`${inputClass} font-mono-tabular`}
               />
             </div>
 
             <div>
               <label
                 htmlFor="charge-datetime"
-                className="block text-xs font-medium text-slate-700"
+                className="block text-xs font-medium text-slate-700 dark:text-slate-300"
               >
-                Data e hora
+                {t.charges.datetimeLabel}
               </label>
               <input
                 id="charge-datetime"
                 type="datetime-local"
                 value={timestamp}
                 onChange={(e) => setTimestamp(e.target.value)}
-                className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 font-mono-tabular text-sm text-slate-900 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/15"
+                className={`${inputClass} font-mono-tabular`}
               />
             </div>
           </div>
 
           {/* Link to Active Trip */}
           {activeTrip ? (
-            <div className="rounded-lg border border-emerald-200 bg-emerald-50/50 p-3.5">
+            <div className="rounded-lg border border-[var(--accent-soft-border)] bg-[var(--accent-soft-bg)] p-3.5">
               <label className="flex cursor-pointer items-start gap-3">
                 <input
                   type="checkbox"
@@ -456,14 +467,14 @@ export const ChargesView: React.FC<ChargesViewProps> = ({
                     setLinkActiveTrip(e.target.checked);
                     setSelectedTripId(e.target.checked ? activeTrip.id : '');
                   }}
-                  className="mt-0.5 h-4 w-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-600"
+                  className="mt-0.5 h-4 w-4 rounded border-slate-300 accent-[var(--accent-solid)]"
                 />
                 <div className="text-xs">
-                  <span className="font-semibold text-slate-900">
-                    Vincular recarga à viagem em andamento: {activeTrip.title}
+                  <span className="font-semibold text-slate-900 dark:text-slate-100">
+                    {t.charges.linkActiveTripTitle} {activeTrip.title}
                   </span>
-                  <p className="mt-0.5 text-slate-600">
-                    Os kWh adicionados nesta recarga serão somados automaticamente ao cálculo exato de consumo da viagem.
+                  <p className="mt-0.5 text-slate-600 dark:text-slate-300">
+                    {t.charges.linkActiveTripDesc}
                   </p>
                 </div>
               </label>
@@ -473,20 +484,20 @@ export const ChargesView: React.FC<ChargesViewProps> = ({
               <div>
                 <label
                   htmlFor="charge-trip-select"
-                  className="block text-xs font-medium text-slate-700"
+                  className="block text-xs font-medium text-slate-700 dark:text-slate-300"
                 >
-                  Vincular a uma viagem (opcional)
+                  {t.charges.linkTripLabel}
                 </label>
                 <select
                   id="charge-trip-select"
                   value={selectedTripId}
                   onChange={(e) => setSelectedTripId(e.target.value)}
-                  className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/15 sm:max-w-md"
+                  className={`${inputClass} sm:max-w-md`}
                 >
-                  <option value="">Sem vínculo com viagem</option>
-                  {vehicleTrips.map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {t.title} ({t.status === 'active' ? 'Em andamento' : 'Encerrada'})
+                  <option value="">{t.charges.noTripLink}</option>
+                  {vehicleTrips.map((tr) => (
+                    <option key={tr.id} value={tr.id}>
+                      {tr.title} ({tr.status === 'active' ? t.charges.tripActiveTag : t.charges.tripCompletedTag})
                     </option>
                   ))}
                 </select>
@@ -495,35 +506,35 @@ export const ChargesView: React.FC<ChargesViewProps> = ({
           )}
 
           {/* Optional Metadata */}
-          <div className="grid grid-cols-1 gap-4 border-t border-slate-100 pt-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-1 gap-4 border-t border-slate-100 pt-4 dark:border-slate-800 sm:grid-cols-2 lg:grid-cols-4">
             <div>
               <label
                 htmlFor="charge-type"
-                className="block text-xs font-medium text-slate-700"
+                className="block text-xs font-medium text-slate-700 dark:text-slate-300"
               >
-                Tipo de carregador
+                {t.charges.chargerTypeLabel}
               </label>
               <select
                 id="charge-type"
                 value={chargeType}
                 onChange={(e) => setChargeType(e.target.value as ChargeType)}
-                className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/15"
+                className={inputClass}
               >
-                {(Object.keys(CHARGE_TYPE_LABELS) as ChargeType[]).map((key) => (
+                {CHARGE_TYPE_KEYS.map((key) => (
                   <option key={key} value={key}>
-                    {CHARGE_TYPE_LABELS[key]}
+                    {t.chargeTypes[key]}
                   </option>
                 ))}
               </select>
             </div>
 
             <div>
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-2">
                 <label
                   htmlFor="charge-cost"
-                  className="block text-xs font-medium text-slate-700"
+                  className="block text-xs font-medium text-slate-700 dark:text-slate-300"
                 >
-                  Custo total (R$, opcional)
+                  {t.charges.costLabel} ({currency})
                 </label>
                 {activeVehicle.energyRatePerKwh !== undefined &&
                   preview?.kwhAdded !== null &&
@@ -531,9 +542,9 @@ export const ChargesView: React.FC<ChargesViewProps> = ({
                     <button
                       type="button"
                       onClick={handleEstimateCost}
-                      className="text-[11px] font-medium text-emerald-700 hover:underline"
+                      className="text-[11px] font-medium text-[var(--accent-text)] hover:underline shrink-0"
                     >
-                      Estimar pela tarifa
+                      {t.charges.estimateByRate}
                     </button>
                   )}
               </div>
@@ -545,92 +556,92 @@ export const ChargesView: React.FC<ChargesViewProps> = ({
                 disabled={chargeType === 'free'}
                 value={chargeType === 'free' ? '0' : cost}
                 onChange={(e) => setCost(e.target.value)}
-                placeholder="Ex.: 32.50"
-                className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 font-mono-tabular text-sm text-slate-900 disabled:bg-slate-50 disabled:text-slate-400 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/15"
+                placeholder="32.50"
+                className={`${inputClass} font-mono-tabular disabled:bg-slate-50 disabled:text-slate-400 dark:disabled:bg-slate-800/50 dark:disabled:text-slate-500`}
               />
             </div>
 
             <div>
               <label
                 htmlFor="charge-location"
-                className="block text-xs font-medium text-slate-700"
+                className="block text-xs font-medium text-slate-700 dark:text-slate-300"
               >
-                Local (opcional)
+                {t.charges.locationLabel}
               </label>
               <input
                 id="charge-location"
                 type="text"
                 value={location}
                 onChange={(e) => setLocation(e.target.value)}
-                placeholder="Ex.: Garagem, Shopping..."
-                className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/15"
+                placeholder={t.charges.locationPlaceholder}
+                className={inputClass}
               />
             </div>
 
             <div>
               <label
                 htmlFor="charge-notes"
-                className="block text-xs font-medium text-slate-700"
+                className="block text-xs font-medium text-slate-700 dark:text-slate-300"
               >
-                Observações (opcional)
+                {t.charges.notesLabel}
               </label>
               <input
                 id="charge-notes"
                 type="text"
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
-                placeholder="Ex.: Carga completa antes de viajar"
-                className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/15"
+                placeholder={t.charges.notesPlaceholder}
+                className={inputClass}
               />
             </div>
           </div>
 
           {/* Live Calculation Preview Strip */}
-          <div className="grid grid-cols-1 gap-3 rounded-lg border border-slate-200 bg-slate-50/70 p-4 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-3 rounded-lg border border-slate-200 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-800/50 sm:grid-cols-3">
             <div>
-              <p className="text-[11px] font-medium text-slate-500">
-                Prévia: kWh adicionados
+              <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                {t.charges.previewAdded}
               </p>
-              <p className="mt-1 font-mono-tabular text-base font-semibold text-emerald-700">
+              <p className="mt-1 font-mono-tabular text-base font-semibold text-[var(--accent-text)]">
                 {preview?.kwhAdded !== null && preview?.kwhAdded !== undefined
-                  ? `+${formatNumber(preview.kwhAdded, 2)} kWh`
+                  ? `+${formatNumber(preview.kwhAdded, 2, locale)} kWh`
                   : '—'}
               </p>
             </div>
             <div>
-              <p className="text-[11px] font-medium text-slate-500">
-                Prévia: kWh consumidos desde a última
+              <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                {t.charges.previewConsumed}
               </p>
-              <p className="mt-1 font-mono-tabular text-base font-semibold text-slate-900">
+              <p className="mt-1 font-mono-tabular text-base font-semibold text-slate-900 dark:text-slate-100">
                 {!referencePreviousCharge
-                  ? '1º registro (base)'
+                  ? t.charges.firstRecordBase
                   : preview?.kwhConsumed !== null && preview?.kwhConsumed !== undefined
-                  ? `${formatNumber(preview.kwhConsumed, 2)} kWh (${formatNumber(preview.pctConsumed, 1)}%)`
+                  ? `${formatNumber(preview.kwhConsumed, 2, locale)} kWh (${formatNumber(preview.pctConsumed, 1, locale)}%)`
                   : '—'}
               </p>
             </div>
             <div>
-              <p className="text-[11px] font-medium text-slate-500">
-                Prévia: distância percorrida
+              <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                {t.charges.previewDistance}
               </p>
-              <p className="mt-1 font-mono-tabular text-base font-semibold text-slate-900">
+              <p className="mt-1 font-mono-tabular text-base font-semibold text-slate-900 dark:text-slate-100">
                 {!referencePreviousCharge
                   ? '—'
                   : preview?.distanceKm !== null && preview?.distanceKm !== undefined
-                  ? `${formatNumber(preview.distanceKm, 1)} km`
+                  ? `${formatNumber(preview.distanceKm, 1, locale)} km`
                   : '—'}
               </p>
             </div>
           </div>
 
           {formError && (
-            <div className="rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-700">
+            <div className="rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-700 dark:border-red-900/60 dark:bg-red-950/50 dark:text-red-300">
               {formError}
             </div>
           )}
 
           {savedBanner && (
-            <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-medium text-emerald-800">
+            <div className="rounded-lg border border-[var(--accent-soft-border)] bg-[var(--accent-soft-bg)] px-3.5 py-2.5 text-xs font-medium text-[var(--accent-text)]">
               {savedBanner}
             </div>
           )}
@@ -640,56 +651,58 @@ export const ChargesView: React.FC<ChargesViewProps> = ({
               <button
                 type="button"
                 onClick={resetForm}
-                className="rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap shrink-0"
+                className="rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 whitespace-nowrap shrink-0"
               >
-                Cancelar
+                {t.common.cancel}
               </button>
             )}
             <button
               type="submit"
-              className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-emerald-700 whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-2 rounded-lg bg-[var(--accent-solid)] px-5 py-2.5 text-sm font-medium text-[var(--accent-on-solid)] transition-colors hover:bg-[var(--accent-solid-hover)] whitespace-nowrap shrink-0"
             >
               <Plus className="h-4 w-4" />
-              {editingId ? 'Atualizar recarga' : 'Salvar recarga'}
+              {editingId ? t.charges.updateBtn : t.charges.saveBtn}
             </button>
           </div>
         </form>
       </section>
 
       {/* Charges History Table */}
-      <section className="min-w-0 rounded-xl border border-slate-200 bg-white p-4 sm:p-6">
+      <section
+        className={`min-w-0 rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 ${sectionPad}`}
+      >
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h2 className="text-base font-semibold text-slate-900">
-              Histórico de recargas ({vehicleCharges.length})
+            <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
+              {t.charges.historyTitle} ({vehicleCharges.length})
             </h2>
-            <p className="mt-0.5 text-xs text-slate-500">
-              Valores calculados automaticamente a partir da capacidade da bateria ({formatNumber(activeVehicle.batteryCapacityKwh, 1)} kWh).
+            <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+              {t.charges.historySubtitle} ({formatNumber(activeVehicle.batteryCapacityKwh, 1, locale)} kWh).
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
             <div className="relative w-full sm:w-48">
-              <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+              <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-slate-400 dark:text-slate-500" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Buscar local, viagem, km..."
-                className="w-full rounded-lg border border-slate-200 bg-white py-1.5 pr-3 pl-8 text-xs text-slate-900 placeholder:text-slate-400 focus:border-emerald-600 focus:outline-none"
+                placeholder={t.charges.searchPlaceholder}
+                className="w-full rounded-lg border border-slate-200 bg-white py-1.5 pr-3 pl-8 text-xs text-slate-900 placeholder:text-slate-400 focus:border-[var(--accent-solid)] focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500"
               />
             </div>
 
             <select
-              aria-label="Filtrar por tipo de carregador"
+              aria-label={t.charges.allChargers}
               value={typeFilter}
               onChange={(e) => setTypeFilter(e.target.value as ChargeType | 'all')}
-              className="w-full rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-700 focus:border-emerald-600 focus:outline-none sm:w-auto"
+              className="w-full rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-700 focus:border-[var(--accent-solid)] focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 sm:w-auto"
             >
-              <option value="all">Todos os carregadores</option>
-              {(Object.keys(CHARGE_TYPE_LABELS) as ChargeType[]).map((k) => (
+              <option value="all">{t.charges.allChargers}</option>
+              {CHARGE_TYPE_KEYS.map((k) => (
                 <option key={k} value={k}>
-                  {CHARGE_TYPE_LABELS[k]}
+                  {t.chargeTypes[k]}
                 </option>
               ))}
             </select>
@@ -697,49 +710,49 @@ export const ChargesView: React.FC<ChargesViewProps> = ({
         </div>
 
         {filteredHistory.length === 0 ? (
-          <div className="mt-6 rounded-lg border border-dashed border-slate-200 bg-slate-50/50 py-10 text-center">
-            <p className="text-sm font-medium text-slate-700">
+          <div className="mt-6 rounded-lg border border-dashed border-slate-200 bg-slate-50/50 py-10 text-center dark:border-slate-800 dark:bg-slate-800/40">
+            <p className="text-sm font-medium text-slate-700 dark:text-slate-200">
               {vehicleCharges.length === 0
-                ? 'Nenhuma recarga registrada ainda'
-                : 'Nenhuma recarga encontrada para este filtro'}
+                ? t.charges.emptyHistory
+                : t.charges.emptyFilter}
             </p>
-            <p className="mt-1 text-xs text-slate-500">
+            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
               {vehicleCharges.length === 0
-                ? 'Preencha os campos acima para salvar seu primeiro registro.'
-                : 'Tente limpar a busca ou selecionar outro tipo de carregador.'}
+                ? t.charges.emptyHistoryDesc
+                : t.charges.emptyFilterDesc}
             </p>
           </div>
         ) : (
           <div className="mt-4 overflow-x-auto">
             <table className="w-full text-left text-sm">
               <thead>
-                <tr className="border-b border-slate-200 text-xs font-medium text-slate-500">
-                  <th className="py-2.5 pr-4">Data / Local</th>
-                  <th className="py-2.5 px-3 text-right">Odômetro</th>
-                  <th className="py-2.5 px-3 text-right">Bateria</th>
-                  <th className="py-2.5 px-3 text-right">Adicionado</th>
-                  <th className="py-2.5 px-3 text-right">Consumido</th>
-                  <th className="py-2.5 px-3 text-right">Distância</th>
-                  <th className="py-2.5 px-3 text-right">Custo</th>
-                  <th className="py-2.5 pl-3 text-right">Ações</th>
+                <tr className="border-b border-slate-200 text-xs font-medium text-slate-500 dark:border-slate-800 dark:text-slate-400">
+                  <th className="py-2.5 pr-4">{t.charges.colDateLocal}</th>
+                  <th className="py-2.5 px-3 text-right">{t.charges.colOdometer}</th>
+                  <th className="py-2.5 px-3 text-right">{t.charges.colBattery}</th>
+                  <th className="py-2.5 px-3 text-right">{t.charges.colAdded}</th>
+                  <th className="py-2.5 px-3 text-right">{t.charges.colConsumed}</th>
+                  <th className="py-2.5 px-3 text-right">{t.charges.colDistance}</th>
+                  <th className="py-2.5 px-3 text-right">{t.charges.colCost}</th>
+                  <th className="py-2.5 pl-3 text-right">{t.charges.colActions}</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                 {filteredHistory.map((c) => {
                   const linkedTripTitle = c.tripId
                     ? tripNameMap.get(c.tripId)
                     : undefined;
                   return (
-                    <tr key={c.id} className="hover:bg-slate-50/70">
+                    <tr key={c.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/50">
                       <td className="py-3 pr-4">
-                        <div className="font-medium text-slate-900">
-                          {formatDateTime(c.timestamp)}
+                        <div className="font-medium text-slate-900 dark:text-slate-100">
+                          {formatDateTime(c.timestamp, locale)}
                         </div>
-                        <div className="mt-0.5 text-xs text-slate-500">
+                        <div className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
                           <span>
                             {c.chargeType
-                              ? CHARGE_TYPE_LABELS[c.chargeType]
-                              : 'Outro'}
+                              ? t.chargeTypes[c.chargeType]
+                              : t.chargeTypes.other}
                           </span>
                           {c.location && (
                             <>
@@ -750,35 +763,35 @@ export const ChargesView: React.FC<ChargesViewProps> = ({
                           {linkedTripTitle && (
                             <>
                               <span className="mx-1.5" aria-hidden="true">·</span>
-                              <span className="text-emerald-700 font-medium">
-                                Viagem: {linkedTripTitle}
+                              <span className="font-medium text-[var(--accent-text)]">
+                                {t.charges.tripPrefix} {linkedTripTitle}
                               </span>
                             </>
                           )}
                         </div>
                       </td>
-                      <td className="py-3 px-3 text-right font-mono-tabular text-slate-700">
-                        {formatNumber(c.odometerKm, 0)} km
+                      <td className="py-3 px-3 text-right font-mono-tabular text-slate-700 dark:text-slate-300">
+                        {formatNumber(c.odometerKm, 0, locale)} km
                       </td>
-                      <td className="py-3 px-3 text-right font-mono-tabular text-slate-700">
+                      <td className="py-3 px-3 text-right font-mono-tabular text-slate-700 dark:text-slate-300">
                         {c.startPercent}% → {c.endPercent}%
                       </td>
-                      <td className="py-3 px-3 text-right font-mono-tabular font-medium text-emerald-700">
-                        +{formatNumber(c.kwhAdded, 2)} kWh
+                      <td className="py-3 px-3 text-right font-mono-tabular font-medium text-[var(--accent-text)]">
+                        +{formatNumber(c.kwhAdded, 2, locale)} kWh
                       </td>
-                      <td className="py-3 px-3 text-right font-mono-tabular text-slate-700">
+                      <td className="py-3 px-3 text-right font-mono-tabular text-slate-700 dark:text-slate-300">
                         {c.kwhConsumedSinceLast !== null
-                          ? `${formatNumber(c.kwhConsumedSinceLast, 2)} kWh`
-                          : 'Base'}
+                          ? `${formatNumber(c.kwhConsumedSinceLast, 2, locale)} kWh`
+                          : t.common.base}
                       </td>
-                      <td className="py-3 px-3 text-right font-mono-tabular text-slate-700">
+                      <td className="py-3 px-3 text-right font-mono-tabular text-slate-700 dark:text-slate-300">
                         {c.distanceSinceLastKm !== null
-                          ? `${formatNumber(c.distanceSinceLastKm, 1)} km`
+                          ? `${formatNumber(c.distanceSinceLastKm, 1, locale)} km`
                           : '—'}
                       </td>
-                      <td className="py-3 px-3 text-right font-mono-tabular text-slate-600">
+                      <td className="py-3 px-3 text-right font-mono-tabular text-slate-600 dark:text-slate-400">
                         {c.cost !== null && c.cost !== undefined
-                          ? formatCurrency(c.cost)
+                          ? formatCurrency(c.cost, locale, currency)
                           : '—'}
                       </td>
                       <td className="py-3 pl-3 text-right">
@@ -786,16 +799,16 @@ export const ChargesView: React.FC<ChargesViewProps> = ({
                           <button
                             type="button"
                             onClick={() => handleEdit(c)}
-                            aria-label="Editar recarga"
-                            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                            aria-label={t.common.edit}
+                            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:text-slate-500 dark:hover:bg-slate-800 dark:hover:text-slate-200"
                           >
                             <Pencil className="h-3.5 w-3.5" />
                           </button>
                           <button
                             type="button"
                             onClick={() => setDeleteTarget(c)}
-                            aria-label="Excluir recarga"
-                            className="rounded-lg p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-600"
+                            aria-label={t.common.delete}
+                            className="rounded-lg p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-600 dark:text-slate-500 dark:hover:bg-red-950/60 dark:hover:text-red-400"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                           </button>
@@ -812,9 +825,9 @@ export const ChargesView: React.FC<ChargesViewProps> = ({
 
       <ConfirmDialog
         open={Boolean(deleteTarget)}
-        title="Excluir registro de recarga?"
-        description="Ao excluir esta recarga, o aplicativo recalculará automaticamente o consumo e a distância do registro seguinte."
-        confirmLabel="Excluir recarga"
+        title={t.charges.deleteTitle}
+        description={t.charges.deleteDesc}
+        confirmLabel={t.charges.deleteConfirm}
         onCancel={() => setDeleteTarget(null)}
         onConfirm={() => {
           if (deleteTarget) {

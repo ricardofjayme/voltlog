@@ -1,18 +1,45 @@
-import { initializeApp, getApps } from 'firebase/app';
+import { initializeApp, getApps, FirebaseOptions } from 'firebase/app';
 import {
+  Auth,
   getAuth,
   GoogleAuthProvider,
   onAuthStateChanged,
   signInWithPopup,
   User,
 } from 'firebase/auth';
-import firebaseConfig from '../../firebase-applet-config.json';
 import { AppData } from '../types/ev';
 
 const SCOPES = ['https://www.googleapis.com/auth/drive.file'];
 
-const app = getApps().length ? getApps()[0] : initializeApp(firebaseConfig);
-const auth = getAuth(app);
+const configModules = import.meta.glob('/firebase-applet-config.json', {
+  eager: true,
+}) as Record<string, { default?: FirebaseOptions } | FirebaseOptions>;
+
+const localConfigEntry = configModules['/firebase-applet-config.json'];
+const localConfig: FirebaseOptions | undefined =
+  localConfigEntry && 'default' in localConfigEntry
+    ? localConfigEntry.default
+    : (localConfigEntry as FirebaseOptions | undefined);
+
+const envConfig: FirebaseOptions | undefined =
+  import.meta.env.VITE_FIREBASE_API_KEY &&
+  import.meta.env.VITE_FIREBASE_AUTH_DOMAIN &&
+  import.meta.env.VITE_FIREBASE_PROJECT_ID
+    ? {
+        apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
+        authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,
+        projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID,
+        appId: import.meta.env.VITE_FIREBASE_APP_ID || undefined,
+      }
+    : undefined;
+
+const resolvedConfig = localConfig?.apiKey ? localConfig : envConfig;
+
+const auth: Auth | null = resolvedConfig
+  ? getAuth(
+      getApps().length ? getApps()[0] : initializeApp(resolvedConfig)
+    )
+  : null;
 
 const provider = new GoogleAuthProvider();
 for (const scope of SCOPES) {
@@ -34,6 +61,10 @@ export const initDriveAuth = (
   onAuthSuccess?: (user: User, token: string) => void,
   onAuthCleared?: (user: User | null) => void
 ) => {
+  if (!auth) {
+    if (onAuthCleared) onAuthCleared(null);
+    return () => {};
+  }
   return onAuthStateChanged(auth, (user: User | null) => {
     if (user && cachedAccessToken) {
       if (onAuthSuccess) onAuthSuccess(user, cachedAccessToken);
@@ -50,6 +81,11 @@ export const signInWithGoogleDrive = async (): Promise<{
   user: User;
   accessToken: string;
 }> => {
+  if (!auth) {
+    throw new Error(
+      'Configuração do Firebase/Google Drive não encontrada neste ambiente.'
+    );
+  }
   try {
     isSigningIn = true;
     const result = await signInWithPopup(auth, provider);
@@ -71,7 +107,9 @@ export const getDriveAccessToken = (): string | null => {
 };
 
 export const signOutGoogleDrive = async (): Promise<void> => {
-  await auth.signOut();
+  if (auth) {
+    await auth.signOut();
+  }
   cachedAccessToken = null;
 };
 

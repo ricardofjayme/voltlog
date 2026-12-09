@@ -1,16 +1,119 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 @layer base {
   :root {
     --font-display: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
     --font-sans: 'DM Sans', system-ui, -apple-system, sans-serif;
     --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+
+    /* Default accent: Emerald */
+    --accent-solid: #059669;
+    --accent-solid-hover: #047857;
+    --accent-on-solid: #ffffff;
+    --accent-text: #047857;
+    --accent-soft-bg: #ecfdf5;
+    --accent-soft-border: #a7f3d0;
+    --accent-bar: #10b981;
+    --accent-bar-hover: #059669;
+  }
+
+  :root.dark {
+    color-scheme: dark;
+    --accent-solid: #10b981;
+    --accent-solid-hover: #059669;
+    --accent-on-solid: #022c22;
+    --accent-text: #34d399;
+    --accent-soft-bg: rgba(16, 185, 129, 0.14);
+    --accent-soft-border: rgba(16, 185, 129, 0.35);
+    --accent-bar: #10b981;
+    --accent-bar-hover: #34d399;
+  }
+
+  /* Cobalt Accent */
+  :root[data-accent="cobalt"] {
+    --accent-solid: #2563eb;
+    --accent-solid-hover: #1d4ed8;
+    --accent-on-solid: #ffffff;
+    --accent-text: #1d4ed8;
+    --accent-soft-bg: #eff6ff;
+    --accent-soft-border: #bfdbfe;
+    --accent-bar: #3b82f6;
+    --accent-bar-hover: #2563eb;
+  }
+
+  :root.dark[data-accent="cobalt"] {
+    --accent-solid: #3b82f6;
+    --accent-solid-hover: #2563eb;
+    --accent-on-solid: #ffffff;
+    --accent-text: #60a5fa;
+    --accent-soft-bg: rgba(59, 130, 246, 0.15);
+    --accent-soft-border: rgba(59, 130, 246, 0.38);
+    --accent-bar: #3b82f6;
+    --accent-bar-hover: #60a5fa;
+  }
+
+  /* Amber Accent */
+  :root[data-accent="amber"] {
+    --accent-solid: #d97706;
+    --accent-solid-hover: #b45309;
+    --accent-on-solid: #ffffff;
+    --accent-text: #b45309;
+    --accent-soft-bg: #fffbeb;
+    --accent-soft-border: #fde68a;
+    --accent-bar: #f59e0b;
+    --accent-bar-hover: #d97706;
+  }
+
+  :root.dark[data-accent="amber"] {
+    --accent-solid: #f59e0b;
+    --accent-solid-hover: #d97706;
+    --accent-on-solid: #1c1917;
+    --accent-text: #fbbf24;
+    --accent-soft-bg: rgba(245, 158, 11, 0.14);
+    --accent-soft-border: rgba(245, 158, 11, 0.35);
+    --accent-bar: #f59e0b;
+    --accent-bar-hover: #fbbf24;
+  }
+
+  /* Graphite Monochrome Accent */
+  :root[data-accent="graphite"] {
+    --accent-solid: #0f172a;
+    --accent-solid-hover: #1e293b;
+    --accent-on-solid: #ffffff;
+    --accent-text: #334155;
+    --accent-soft-bg: #f1f5f9;
+    --accent-soft-border: #cbd5e1;
+    --accent-bar: #334155;
+    --accent-bar-hover: #0f172a;
+  }
+
+  :root.dark[data-accent="graphite"] {
+    --accent-solid: #f1f5f9;
+    --accent-solid-hover: #e2e8f0;
+    --accent-on-solid: #0f172a;
+    --accent-text: #e2e8f0;
+    --accent-soft-bg: rgba(148, 163, 184, 0.15);
+    --accent-soft-border: rgba(148, 163, 184, 0.35);
+    --accent-bar: #94a3b8;
+    --accent-bar-hover: #cbd5e1;
+  }
+
+  /* Font Presets */
+  :root[data-font="technical"] {
+    --font-display: 'Outfit', system-ui, -apple-system, sans-serif;
+    --font-sans: 'Public Sans', system-ui, -apple-system, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+  }
+
+  :root[data-font="compact"] {
+    --font-display: 'Manrope', system-ui, -apple-system, sans-serif;
+    --font-sans: 'Manrope', system-ui, -apple-system, sans-serif;
+    --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
   }
 
   body {
     font-family: var(--font-sans);
-    background-color: #f8fafc;
-    color: #0f172a;
   }
 
   h1, h2, h3, h4, .font-display {
@@ -62,9 +165,20 @@
   justify-content: center;
 }
 
+.dark .gsi-material-button {
+  background-color: #1e293b;
+  border-color: #334155;
+  color: #f1f5f9;
+}
+
 .gsi-material-button:hover:not(:disabled) {
   background-color: #f8fafc;
   border-color: #94a3b8;
+}
+
+.dark .gsi-material-button:hover:not(:disabled) {
+  background-color: #334155;
+  border-color: #475569;
 }
 
 .gsi-material-button:disabled {

@@ -42,6 +42,7 @@ export interface Trip {
   endTimestamp?: string;
   endOdometerKm?: number;
   endBatteryPercent?: number;
+  plannedDistanceKm?: number;
   notes?: string;
 }
 
@@ -96,4 +97,51 @@ export interface DashboardStats {
     kwhAdded: number;
     count: number;
   }>;
+}
+
+export type RangeBucketKey = 'up_to_100' | '100_to_200' | 'over_200';
+
+export interface RangeBucketStat {
+  key: RangeBucketKey;
+  label: string;
+  description: string;
+  tripsCount: number;
+  avgKwhPerKm: number | null;
+  avgKwhPer100Km: number | null;
+  avgKmPerKwh: number | null;
+  estimatedRangeKm: number | null;
+  safeRangeKm: number | null;
+}
+
+export type ConfidenceLevel = 'insufficient' | 'low' | 'medium' | 'high';
+
+export interface InsightsSummary {
+  generalRangeKm: number | null;
+  safeGeneralRangeKm: number | null;
+  latestBatteryPercent: number | null;
+  estimatedRemainingKm: number | null;
+  basisChargesCount: number;
+  basisTripsCount: number;
+  confidenceLevel: ConfidenceLevel;
+  confidenceLabel: string;
+  tripBuckets: RangeBucketStat[];
+  dailyAvgKwhPer100Km: number | null;
+  tripAvgKwhPer100Km: number | null;
+  bestTrip: { title: string; kwhPer100Km: number; distanceKm: number } | null;
+  highestTrip: { title: string; kwhPer100Km: number; distanceKm: number } | null;
+}
+
+export interface TripPlanPrediction {
+  hasEnoughData: boolean;
+  basisDescription: string;
+  confidenceLevel: ConfidenceLevel;
+  referenceKwhPerKm: number | null;
+  referenceKwhPer100Km: number | null;
+  predictedConsumedKwh: number | null;
+  predictedArrivalPercent: number | null;
+  needsStop: boolean;
+  recommendedStops: number;
+  totalRechargeNeededKwh: number;
+  kwhPerStop: number;
+  percentPerStop: number;
 }

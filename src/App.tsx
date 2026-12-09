@@ -2,23 +2,30 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   BatteryCharging,
   Car,
+  Compass,
   HardDriveDownload,
   LayoutDashboard,
   Plus,
   Route,
+  Settings,
   WifiOff,
   Zap,
 } from 'lucide-react';
 import { BackupView } from './components/BackupView';
 import { ChargesView } from './components/ChargesView';
 import { DashboardView } from './components/DashboardView';
+import { InsightsView } from './components/InsightsView';
+import { ProModal } from './components/ProModal';
 import { PWAInstallButton } from './components/PWAInstallButton';
+import { SettingsModal } from './components/SettingsModal';
 import { TripsView } from './components/TripsView';
 import { VehicleView } from './components/VehicleView';
+import { useSettings } from './context/SettingsContext';
 import { useOnlineStatus } from './hooks/useOnlineStatus';
 import { AppData, ChargeLog, Trip, Vehicle } from './types/ev';
 import {
   computeDashboardStats,
+  computeInsightsSummary,
   formatNumber,
   recalculateVehicleCharges,
 } from './utils/calculations';
@@ -29,33 +36,39 @@ import {
   saveAppData,
 } from './utils/storage';
 
-type TabKey = 'dashboard' | 'charges' | 'trips' | 'vehicle' | 'backup';
-
-const NAV_ITEMS: Array<{
-  key: TabKey;
-  label: string;
-  shortLabel: string;
-  icon: React.FC<{ className?: string }>;
-}> = [
-  { key: 'dashboard', label: 'Visão Geral', shortLabel: 'Início', icon: LayoutDashboard },
-  { key: 'charges', label: 'Recargas', shortLabel: 'Recargas', icon: BatteryCharging },
-  { key: 'trips', label: 'Viagens', shortLabel: 'Viagens', icon: Route },
-  { key: 'vehicle', label: 'Meu Veículo', shortLabel: 'Veículo', icon: Car },
-  { key: 'backup', label: 'Backup & Dados', shortLabel: 'Backup', icon: HardDriveDownload },
-];
-
-const TAB_TITLES: Record<TabKey, string> = {
-  dashboard: 'Visão Geral',
-  charges: 'Registro de Recargas',
-  trips: 'Registro de Viagens',
-  vehicle: 'Cadastro do Veículo',
-  backup: 'Exportação e Backup',
-};
+type TabKey = 'dashboard' | 'charges' | 'trips' | 'insights' | 'vehicle' | 'backup';
 
 export default function App() {
+  const { settings, t, locale } = useSettings();
   const [appData, setAppData] = useState<AppData>(() => loadAppData());
   const [activeTab, setActiveTab] = useState<TabKey>('dashboard');
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const isOnline = useOnlineStatus();
+
+  const isCompact = settings.density === 'compact';
+
+  const navItems: Array<{
+    key: TabKey;
+    label: string;
+    shortLabel: string;
+    icon: React.FC<{ className?: string }>;
+  }> = [
+    { key: 'dashboard', label: t.nav.dashboard, shortLabel: t.nav.dashboardShort, icon: LayoutDashboard },
+    { key: 'charges', label: t.nav.charges, shortLabel: t.nav.charges, icon: BatteryCharging },
+    { key: 'trips', label: t.nav.trips, shortLabel: t.nav.trips, icon: Route },
+    { key: 'insights', label: t.nav.insights, shortLabel: t.nav.insights, icon: Compass },
+    { key: 'vehicle', label: t.nav.vehicle, shortLabel: t.nav.vehicleShort, icon: Car },
+    { key: 'backup', label: t.nav.backup, shortLabel: t.nav.backupShort, icon: HardDriveDownload },
+  ];
+
+  const tabTitles: Record<TabKey, string> = {
+    dashboard: t.titles.dashboard,
+    charges: t.titles.charges,
+    trips: t.titles.trips,
+    insights: t.titles.insights,
+    vehicle: t.titles.vehicle,
+    backup: t.titles.backup,
+  };
 
   useEffect(() => {
     saveAppData(appData);
@@ -70,8 +83,19 @@ export default function App() {
 
   const dashboardStats = useMemo(
     () =>
-      computeDashboardStats(activeVehicle, appData.charges, appData.trips),
-    [activeVehicle, appData.charges, appData.trips]
+      computeDashboardStats(activeVehicle, appData.charges, appData.trips, locale),
+    [activeVehicle, appData.charges, appData.trips, locale]
+  );
+
+  const insights = useMemo(
+    () =>
+      computeInsightsSummary(
+        activeVehicle,
+        appData.charges,
+        appData.trips,
+        settings.language
+      ),
+    [activeVehicle, appData.charges, appData.trips, settings.language]
   );
 
   const handleSaveVehicle = (vehicle: Vehicle, isEdit: boolean) => {
@@ -188,21 +212,21 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen w-full overflow-x-hidden bg-slate-50 text-slate-900">
+    <div className="min-h-screen w-full overflow-x-hidden bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
       <div className="flex min-h-screen w-full">
         {/* Desktop Sidebar */}
-        <aside className="hidden w-64 shrink-0 flex-col border-r border-slate-200 bg-white lg:flex">
-          <div className="flex h-16 items-center gap-2.5 border-b border-slate-100 px-6">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-900 text-emerald-400">
+        <aside className="hidden w-64 shrink-0 flex-col border-r border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 lg:flex">
+          <div className="flex h-16 items-center gap-2.5 border-b border-slate-100 px-6 dark:border-slate-800">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--accent-solid)] text-[var(--accent-on-solid)]">
               <Zap className="h-4 w-4 fill-current" />
             </div>
-            <span className="font-display text-lg font-bold tracking-tight text-slate-900 whitespace-nowrap shrink-0">
+            <span className="font-display text-lg font-bold tracking-tight text-slate-900 dark:text-slate-100 whitespace-nowrap shrink-0">
               VoltLog
             </span>
           </div>
 
-          <nav className="flex-1 space-y-1 px-3 py-5" aria-label="Navegação principal">
-            {NAV_ITEMS.map((item) => {
+          <nav className="flex-1 space-y-1 px-3 py-5" aria-label="Main navigation">
+            {navItems.map((item) => {
               const Icon = item.icon;
               const isActive = activeTab === item.key;
               return (
@@ -212,13 +236,15 @@ export default function App() {
                   onClick={() => setActiveTab(item.key)}
                   className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors whitespace-nowrap shrink-0 ${
                     isActive
-                      ? 'bg-slate-900 text-white'
-                      : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                      ? 'bg-[var(--accent-solid)] text-[var(--accent-on-solid)]'
+                      : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100'
                   }`}
                 >
                   <Icon
                     className={`h-4 w-4 shrink-0 ${
-                      isActive ? 'text-emerald-400' : 'text-slate-400'
+                      isActive
+                        ? 'text-[var(--accent-on-solid)]'
+                        : 'text-slate-400 dark:text-slate-500'
                     }`}
                   />
                   <span>{item.label}</span>
@@ -227,17 +253,17 @@ export default function App() {
             })}
           </nav>
 
-          <div className="space-y-3 border-t border-slate-100 p-4">
+          <div className="space-y-3 border-t border-slate-100 p-4 dark:border-slate-800">
             {activeVehicle && (
-              <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-3">
-                <p className="text-[11px] font-medium text-slate-500">
-                  Veículo ativo
+              <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-3 dark:border-slate-800 dark:bg-slate-800/50">
+                <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                  {t.header.activeVehicleLabel}
                 </p>
-                <p className="mt-0.5 truncate text-xs font-semibold text-slate-900">
+                <p className="mt-0.5 truncate text-xs font-semibold text-slate-900 dark:text-slate-100">
                   {activeVehicle.brand} {activeVehicle.model}
                 </p>
-                <p className="mt-0.5 font-mono-tabular text-[11px] text-slate-500">
-                  Bateria: {formatNumber(activeVehicle.batteryCapacityKwh, 1)} kWh
+                <p className="mt-0.5 font-mono-tabular text-[11px] text-slate-500 dark:text-slate-400">
+                  {t.header.batteryLabel}: {formatNumber(activeVehicle.batteryCapacityKwh, 1, locale)} kWh
                 </p>
               </div>
             )}
@@ -245,9 +271,9 @@ export default function App() {
             <PWAInstallButton />
 
             {!isOnline && (
-              <div className="flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800">
+              <div className="flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800 dark:border-amber-800/60 dark:bg-amber-950/50 dark:text-amber-300">
                 <WifiOff className="h-3.5 w-3.5 shrink-0" />
-                <span>Modo offline ativo</span>
+                <span>{t.header.offlineModeActive}</span>
               </div>
             )}
           </div>
@@ -256,22 +282,22 @@ export default function App() {
         {/* Main Content Viewport */}
         <div className="flex min-w-0 flex-1 flex-col pb-20 lg:pb-0">
           {/* Top Bar */}
-          <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-4 border-b border-slate-200 bg-white/95 px-4 backdrop-blur-xs sm:px-8">
+          <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b border-slate-200 bg-white/95 px-4 backdrop-blur-xs dark:border-slate-800 dark:bg-slate-900/95 sm:px-8">
             <div className="flex min-w-0 items-center gap-3">
-              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-900 text-emerald-400 lg:hidden">
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[var(--accent-solid)] text-[var(--accent-on-solid)] lg:hidden">
                 <Zap className="h-4 w-4 fill-current" />
               </div>
               <div className="min-w-0">
-                <h1 className="truncate font-display text-base font-semibold text-slate-900 sm:text-lg">
-                  {TAB_TITLES[activeTab]}
+                <h1 className="truncate font-display text-base font-semibold text-slate-900 dark:text-slate-100 sm:text-lg">
+                  {tabTitles[activeTab]}
                 </h1>
               </div>
             </div>
 
-            <div className="flex items-center gap-3 shrink-0">
+            <div className="flex items-center gap-2 sm:gap-3 shrink-0">
               {appData.vehicles.length > 1 && (
                 <select
-                  aria-label="Selecionar veículo ativo"
+                  aria-label={t.header.selectVehicle}
                   value={activeVehicle?.id || ''}
                   onChange={(e) =>
                     setAppData((prev) => ({
@@ -279,7 +305,7 @@ export default function App() {
                       activeVehicleId: e.target.value,
                     }))
                   }
-                  className="hidden max-w-[200px] rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 focus:border-emerald-600 focus:outline-none sm:block"
+                  className="hidden max-w-[200px] rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 focus:border-[var(--accent-solid)] focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 sm:block"
                 >
                   {appData.vehicles.map((v) => (
                     <option key={v.id} value={v.id}>
@@ -290,9 +316,9 @@ export default function App() {
               )}
 
               {!isOnline && (
-                <span className="inline-flex items-center gap-1.5 text-xs font-medium text-amber-700 lg:hidden">
+                <span className="inline-flex items-center gap-1.5 text-xs font-medium text-amber-700 dark:text-amber-400 lg:hidden">
                   <WifiOff className="h-3.5 w-3.5" />
-                  Offline
+                  {t.header.offline}
                 </span>
               )}
 
@@ -301,16 +327,30 @@ export default function App() {
                 onClick={() =>
                   setActiveTab(activeVehicle ? 'charges' : 'vehicle')
                 }
-                className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 py-2 text-xs font-medium text-white transition-colors hover:bg-emerald-700 whitespace-nowrap shrink-0 sm:px-4"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent-solid)] px-3 py-2 text-xs font-medium text-[var(--accent-on-solid)] transition-colors hover:bg-[var(--accent-solid-hover)] whitespace-nowrap shrink-0 sm:px-4"
               >
                 <Plus className="h-3.5 w-3.5" />
-                {activeVehicle ? 'Nova Recarga' : 'Cadastrar Veículo'}
+                {activeVehicle ? t.header.newCharge : t.header.registerVehicle}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setSettingsOpen(true)}
+                aria-label={t.header.openSettings}
+                title={t.header.openSettings}
+                className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700 dark:hover:text-slate-100 shrink-0"
+              >
+                <Settings className="h-4 w-4" />
               </button>
             </div>
           </header>
 
           {/* Page Content */}
-          <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-8 sm:py-8">
+          <main
+            className={`mx-auto w-full max-w-6xl flex-1 px-4 sm:px-8 ${
+              isCompact ? 'py-4 sm:py-5' : 'py-6 sm:py-8'
+            }`}
+          >
             {activeTab === 'dashboard' && (
               <DashboardView
                 vehicles={appData.vehicles}
@@ -347,6 +387,14 @@ export default function App() {
               />
             )}
 
+            {activeTab === 'insights' && (
+              <InsightsView
+                activeVehicle={activeVehicle}
+                insights={insights}
+                onNavigate={setActiveTab}
+              />
+            )}
+
             {activeTab === 'vehicle' && (
               <VehicleView
                 vehicles={appData.vehicles}
@@ -370,12 +418,12 @@ export default function App() {
         </div>
       </div>
 
-      {/* Mobile Bottom Navigation (compact <= 60px to stay well under 15% viewport cap) */}
+      {/* Mobile Bottom Navigation */}
       <nav
-        className="fixed right-0 bottom-0 left-0 z-30 flex h-14 items-center justify-around border-t border-slate-200 bg-white px-1 lg:hidden"
-        aria-label="Navegação móvel"
+        className="fixed right-0 bottom-0 left-0 z-30 flex h-14 items-center justify-around border-t border-slate-200 bg-white px-1 dark:border-slate-800 dark:bg-slate-900 lg:hidden"
+        aria-label="Mobile navigation"
       >
-        {NAV_ITEMS.map((item) => {
+        {navItems.map((item) => {
           const Icon = item.icon;
           const isActive = activeTab === item.key;
           return (
@@ -383,8 +431,10 @@ export default function App() {
               key={item.key}
               type="button"
               onClick={() => setActiveTab(item.key)}
-              className={`flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 px-1 py-1 text-[11px] font-medium transition-colors whitespace-nowrap ${
-                isActive ? 'text-emerald-700' : 'text-slate-500'
+              className={`flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 px-0.5 py-1 text-[10px] font-medium transition-colors whitespace-nowrap sm:text-[11px] ${
+                isActive
+                  ? 'text-[var(--accent-text)]'
+                  : 'text-slate-500 dark:text-slate-400'
               }`}
             >
               <Icon className="h-4 w-4 shrink-0" />
@@ -393,6 +443,9 @@ export default function App() {
           );
         })}
       </nav>
+
+      <SettingsModal open={settingsOpen} onClose={() => setSettingsOpen(false)} />
+      <ProModal />
     </div>
   );
 }
