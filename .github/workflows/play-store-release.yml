@@ -43,7 +43,6 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '22'
-          cache: 'npm'
 
       - name: Setup Java 21
         uses: actions/setup-java@v4
@@ -55,7 +54,7 @@ jobs:
         uses: android-actions/setup-android@v3
 
       - name: Install project dependencies
-        run: npm ci || npm install
+        run: npm install
 
       - name: Install Capacitor Android build tools
         run: npm install --no-save @capacitor/cli@7 @capacitor/android@7 @capacitor/assets
@@ -108,7 +107,14 @@ jobs:
 
           echo "$ANDROID_KEYSTORE_BASE64" | tr -d '\n\r ' | base64 -d > android/release-keystore.jks
 
-          APP_ID=$(node -e "const fs=require('fs');const match=fs.readFileSync('capacitor.config.ts','utf8').match(/appId:\s*['\"]([^'\"]+)['\"]/);if(!match){process.exit(1);}console.log(match[1]);")
+          APP_ID=$(node << 'EOF'
+          const fs = require('fs');
+          const content = fs.readFileSync('capacitor.config.ts', 'utf8');
+          const match = content.match(/appId:\s*['"]([^'"]+)['"]/);
+          if (!match) process.exit(1);
+          console.log(match[1]);
+          EOF
+          )
           echo "app_id=$APP_ID" >> "$GITHUB_OUTPUT"
 
           if [ -n "$PLAY_SERVICE_ACCOUNT_JSON" ]; then
