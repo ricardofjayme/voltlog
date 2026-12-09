@@ -59,7 +59,7 @@ jobs:
         run: npm install --legacy-peer-deps
 
       - name: Install Capacitor Android build tools
-        run: npm install --no-save --legacy-peer-deps @capacitor/cli@7 @capacitor/android@7 @capacitor/assets
+        run: npm install --no-save --legacy-peer-deps @capacitor/cli@8 @capacitor/android@8 @capacitor/assets
 
       - name: Build web bundle (dist/)
         env:

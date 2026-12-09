@@ -57,16 +57,32 @@ if (fs.existsSync(variablesGradlePath)) {
     /minSdkVersion\s*=\s*(\d+)/,
     (_, val) => `minSdkVersion = ${Math.max(24, Number.parseInt(val, 10))}`
   );
+  varsGradle = varsGradle.replace(
+    /compileSdkVersion\s*=\s*(\d+)/,
+    (_, val) => `compileSdkVersion = ${Math.max(36, Number.parseInt(val, 10))}`
+  );
+  varsGradle = varsGradle.replace(
+    /targetSdkVersion\s*=\s*(\d+)/,
+    (_, val) => `targetSdkVersion = ${Math.max(36, Number.parseInt(val, 10))}`
+  );
   fs.writeFileSync(variablesGradlePath, varsGradle, 'utf8');
 }
 
-// 2. Update build.gradle (versionCode + versionName + fallback minSdkVersion)
+// 2. Update build.gradle (versionCode + versionName + fallback minSdk/compileSdk/targetSdk)
 let gradle = fs.readFileSync(gradlePath, 'utf8');
 gradle = gradle.replace(/versionCode\s+\d+/, `versionCode ${versionCode}`);
 gradle = gradle.replace(/versionName\s+"[^"]*"/, `versionName "${versionName}"`);
 gradle = gradle.replace(
   /minSdk(?:Version)?\s+(\d+)/g,
   (full, val) => full.replace(val, String(Math.max(24, Number.parseInt(val, 10))))
+);
+gradle = gradle.replace(
+  /targetSdk(?:Version)?\s+(\d+)/g,
+  (full, val) => full.replace(val, String(Math.max(36, Number.parseInt(val, 10))))
+);
+gradle = gradle.replace(
+  /compileSdk(?:Version)?\s+(\d+)/g,
+  (full, val) => full.replace(val, String(Math.max(36, Number.parseInt(val, 10))))
 );
 fs.writeFileSync(gradlePath, gradle, 'utf8');
 
