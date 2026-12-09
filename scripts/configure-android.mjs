@@ -50,10 +50,24 @@ if (manifest.includes('com.google.android.gms.ads.APPLICATION_ID')) {
 
 fs.writeFileSync(manifestPath, manifest, 'utf8');
 
-// 2. Update build.gradle (versionCode + versionName)
+const variablesGradlePath = path.join(root, 'android/variables.gradle');
+if (fs.existsSync(variablesGradlePath)) {
+  let varsGradle = fs.readFileSync(variablesGradlePath, 'utf8');
+  varsGradle = varsGradle.replace(
+    /minSdkVersion\s*=\s*(\d+)/,
+    (_, val) => `minSdkVersion = ${Math.max(24, Number.parseInt(val, 10))}`
+  );
+  fs.writeFileSync(variablesGradlePath, varsGradle, 'utf8');
+}
+
+// 2. Update build.gradle (versionCode + versionName + fallback minSdkVersion)
 let gradle = fs.readFileSync(gradlePath, 'utf8');
 gradle = gradle.replace(/versionCode\s+\d+/, `versionCode ${versionCode}`);
 gradle = gradle.replace(/versionName\s+"[^"]*"/, `versionName "${versionName}"`);
+gradle = gradle.replace(
+  /minSdk(?:Version)?\s+(\d+)/g,
+  (full, val) => full.replace(val, String(Math.max(24, Number.parseInt(val, 10))))
+);
 fs.writeFileSync(gradlePath, gradle, 'utf8');
 
 // 3. Prepare assets/ from public/pwa-512x512.png for @capacitor/assets
