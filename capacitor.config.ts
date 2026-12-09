@@ -3,7 +3,7 @@
 // Observação: mantemos sem import de '@capacitor/cli' para não exigir o pacote no build Web/PWA.
 
 const config = {
-  appId: 'com.voltlog.app',
+  appId: 'io.github.ricardofjayme.voltlog',
   appName: 'VoltLog',
   webDir: 'dist',
   bundledWebRuntime: false,

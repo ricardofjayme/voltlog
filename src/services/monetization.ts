@@ -1,3 +1,11 @@
+import { Capacitor } from '@capacitor/core';
+import {
+  AdMob,
+  BannerAdPosition,
+  BannerAdSize,
+} from '@capacitor-community/admob';
+import { NativePurchases, PURCHASE_TYPE } from '@capgo/native-purchases';
+
 export interface ProEntitlement {
   isPro: boolean;
   productId: string | null;
@@ -18,42 +26,14 @@ export interface PurchaseActionResult {
   message?: string;
 }
 
-interface NativeBillingBridge {
-  queryPurchases?: () => Promise<{ productIds?: string[] }>;
-  purchaseProduct?: (options: {
-    productId: string;
-  }) => Promise<{ purchased?: boolean; cancelled?: boolean; productId?: string }>;
-}
-
-interface NativeAdMobBridge {
-  initialize?: () => Promise<void>;
-  showBanner?: (options: {
-    adId: string;
-    position: 'BOTTOM_CENTER' | 'TOP_CENTER';
-  }) => Promise<void>;
-  hideBanner?: () => Promise<void>;
-  prepareInterstitial?: (options: { adId: string }) => Promise<void>;
-  showInterstitial?: () => Promise<void>;
-}
-
-interface CapacitorWindow extends Window {
-  Capacitor?: {
-    isNativePlatform?: () => boolean;
-    getPlatform?: () => string;
-    Plugins?: {
-      AdMob?: NativeAdMobBridge;
-      PlayBilling?: NativeBillingBridge;
-    };
-  };
-  VoltLogNativeAdMob?: NativeAdMobBridge;
-  VoltLogNativeBilling?: NativeBillingBridge;
-}
-
 const PRO_STORAGE_KEY = 'voltlog_pro_entitlement_v1';
 const INSIGHTS_INTERSTITIAL_SESSION_KEY = 'voltlog_insights_ad_shown_session';
 
 export const PLAY_PRO_PRODUCT_ID =
   import.meta.env.VITE_PLAY_PRO_PRODUCT_ID || 'voltlog_pro_adfree';
+
+const HAS_PROD_BANNER = Boolean(import.meta.env.VITE_ADMOB_BANNER_ID);
+const HAS_PROD_INTERSTITIAL = Boolean(import.meta.env.VITE_ADMOB_INTERSTITIAL_ID);
 
 export const ADMOB_INSIGHTS_BANNER_ID =
   import.meta.env.VITE_ADMOB_BANNER_ID ||
@@ -65,23 +45,9 @@ export const ADMOB_INSIGHTS_INTERSTITIAL_ID =
 
 export function isNativeAndroidApp(): boolean {
   if (typeof window === 'undefined') return false;
-  const win = window as CapacitorWindow;
-  return Boolean(
-    win.Capacitor?.isNativePlatform?.() &&
-      win.Capacitor?.getPlatform?.() === 'android'
+  return (
+    Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'android'
   );
-}
-
-function getBillingBridge(): NativeBillingBridge | null {
-  if (typeof window === 'undefined') return null;
-  const win = window as CapacitorWindow;
-  return win.VoltLogNativeBilling || win.Capacitor?.Plugins?.PlayBilling || null;
-}
-
-function getAdMobBridge(): NativeAdMobBridge | null {
-  if (typeof window === 'undefined') return null;
-  const win = window as CapacitorWindow;
-  return win.VoltLogNativeAdMob || win.Capacitor?.Plugins?.AdMob || null;
 }
 
 export function loadCachedEntitlement(): ProEntitlement {
@@ -113,20 +79,54 @@ function saveEntitlement(entitlement: ProEntitlement): void {
   }
 }
 
+function isPurchaseOwned(purchaseState?: string | number): boolean {
+  if (purchaseState === undefined || purchaseState === null) return true;
+  const normalized = String(purchaseState).toUpperCase();
+  return normalized === 'PURCHASED' || normalized === '1';
+}
+
+function isUserCancelledError(err: unknown): boolean {
+  if (!err || typeof err !== 'object') return false;
+  const record = err as { code?: string | number; message?: string };
+  const msg = String(record.message || '').toLowerCase();
+  const code = String(record.code || '').toUpperCase();
+  return (
+    code === 'USER_CANCELED' ||
+    code === 'E_USER_CANCELLED' ||
+    msg.includes('cancel')
+  );
+}
+
 export async function syncPlayBillingEntitlement(): Promise<ProEntitlement> {
   const cached = loadCachedEntitlement();
-  const billing = getBillingBridge();
-  if (!billing?.queryPurchases) {
+  if (!isNativeAndroidApp()) {
     return cached;
   }
 
   try {
-    const result = await billing.queryPurchases();
-    const owned = Array.isArray(result?.productIds)
-      ? result.productIds.includes(PLAY_PRO_PRODUCT_ID)
-      : false;
+    const { purchases } = await NativePurchases.getPurchases({
+      productType: PURCHASE_TYPE.INAPP,
+    });
 
-    const next: ProEntitlement = owned
+    const ownedPurchase = Array.isArray(purchases)
+      ? purchases.find(
+          (item) =>
+            item.productIdentifier === PLAY_PRO_PRODUCT_ID &&
+            isPurchaseOwned(item.purchaseState)
+        )
+      : undefined;
+
+    if (ownedPurchase?.purchaseToken && ownedPurchase.isAcknowledged === false) {
+      try {
+        await NativePurchases.acknowledgePurchase({
+          purchaseToken: ownedPurchase.purchaseToken,
+        });
+      } catch {
+        // Ignore acknowledgment retry errors; next sync will retry
+      }
+    }
+
+    const next: ProEntitlement = ownedPurchase
       ? {
           isPro: true,
           productId: PLAY_PRO_PRODUCT_ID,
@@ -147,8 +147,7 @@ export async function syncPlayBillingEntitlement(): Promise<ProEntitlement> {
 }
 
 export async function purchasePlayProAdFree(): Promise<PurchaseActionResult> {
-  const billing = getBillingBridge();
-  if (!billing?.purchaseProduct) {
+  if (!isNativeAndroidApp()) {
     return {
       ok: false,
       isPro: loadCachedEntitlement().isPro,
@@ -157,20 +156,26 @@ export async function purchasePlayProAdFree(): Promise<PurchaseActionResult> {
   }
 
   try {
-    const res = await billing.purchaseProduct({
-      productId: PLAY_PRO_PRODUCT_ID,
+    const transaction = await NativePurchases.purchaseProduct({
+      productIdentifier: PLAY_PRO_PRODUCT_ID,
+      productType: PURCHASE_TYPE.INAPP,
+      quantity: 1,
     });
-    if (res?.cancelled) {
-      return {
-        ok: false,
-        isPro: false,
-        code: 'cancelled',
-      };
+
+    if (transaction?.purchaseToken && transaction.isAcknowledged !== true) {
+      try {
+        await NativePurchases.acknowledgePurchase({
+          purchaseToken: transaction.purchaseToken,
+        });
+      } catch {
+        // Best-effort acknowledgment; sync will retry if needed
+      }
     }
-    if (res?.purchased) {
+
+    if (transaction?.transactionId || transaction?.purchaseToken) {
       const next: ProEntitlement = {
         isPro: true,
-        productId: res.productId || PLAY_PRO_PRODUCT_ID,
+        productId: transaction.productIdentifier || PLAY_PRO_PRODUCT_ID,
         verifiedAt: new Date().toISOString(),
         source: 'google_play',
       };
@@ -182,12 +187,20 @@ export async function purchasePlayProAdFree(): Promise<PurchaseActionResult> {
         code: 'purchased',
       };
     }
+
     return {
       ok: false,
       isPro: false,
       code: 'error',
     };
   } catch (err) {
+    if (isUserCancelledError(err)) {
+      return {
+        ok: false,
+        isPro: false,
+        code: 'cancelled',
+      };
+    }
     return {
       ok: false,
       isPro: false,
@@ -198,8 +211,7 @@ export async function purchasePlayProAdFree(): Promise<PurchaseActionResult> {
 }
 
 export async function restorePlayPurchases(): Promise<PurchaseActionResult> {
-  const billing = getBillingBridge();
-  if (!billing?.queryPurchases) {
+  if (!isNativeAndroidApp()) {
     return {
       ok: false,
       isPro: loadCachedEntitlement().isPro,
@@ -226,19 +238,23 @@ export async function restorePlayPurchases(): Promise<PurchaseActionResult> {
 
 let adMobInitialized = false;
 
+async function ensureAdMobInitialized(): Promise<void> {
+  if (adMobInitialized) return;
+  await AdMob.initialize({});
+  adMobInitialized = true;
+}
+
 export async function showInsightsNativeBanner(isPro: boolean): Promise<void> {
-  if (isPro || !navigator.onLine) return;
-  const admob = getAdMobBridge();
-  if (!admob?.showBanner) return;
+  if (isPro || !navigator.onLine || !isNativeAndroidApp()) return;
 
   try {
-    if (!adMobInitialized && admob.initialize) {
-      await admob.initialize();
-      adMobInitialized = true;
-    }
-    await admob.showBanner({
+    await ensureAdMobInitialized();
+    await AdMob.showBanner({
       adId: ADMOB_INSIGHTS_BANNER_ID,
-      position: 'BOTTOM_CENTER',
+      adSize: BannerAdSize.ADAPTIVE_BANNER,
+      position: BannerAdPosition.BOTTOM_CENTER,
+      margin: 0,
+      isTesting: !HAS_PROD_BANNER,
     });
   } catch {
     // Graceful no-op when offline or ad fails to fill
@@ -246,10 +262,9 @@ export async function showInsightsNativeBanner(isPro: boolean): Promise<void> {
 }
 
 export async function hideInsightsNativeBanner(): Promise<void> {
-  const admob = getAdMobBridge();
-  if (!admob?.hideBanner) return;
+  if (!isNativeAndroidApp()) return;
   try {
-    await admob.hideBanner();
+    await AdMob.hideBanner();
   } catch {
     // Ignore hide errors
   }
@@ -261,20 +276,18 @@ export async function hideInsightsNativeBanner(): Promise<void> {
 export async function maybeShowInsightsInterstitial(
   isPro: boolean
 ): Promise<void> {
-  if (isPro || !navigator.onLine) return;
-  const admob = getAdMobBridge();
-  if (!admob?.prepareInterstitial || !admob?.showInterstitial) return;
+  if (isPro || !navigator.onLine || !isNativeAndroidApp()) return;
 
   try {
     if (sessionStorage.getItem(INSIGHTS_INTERSTITIAL_SESSION_KEY) === '1') {
       return;
     }
-    if (!adMobInitialized && admob.initialize) {
-      await admob.initialize();
-      adMobInitialized = true;
-    }
-    await admob.prepareInterstitial({ adId: ADMOB_INSIGHTS_INTERSTITIAL_ID });
-    await admob.showInterstitial();
+    await ensureAdMobInitialized();
+    await AdMob.prepareInterstitial({
+      adId: ADMOB_INSIGHTS_INTERSTITIAL_ID,
+      isTesting: !HAS_PROD_INTERSTITIAL,
+    });
+    await AdMob.showInterstitial();
     sessionStorage.setItem(INSIGHTS_INTERSTITIAL_SESSION_KEY, '1');
   } catch {
     // Graceful no-op if offline or no fill
