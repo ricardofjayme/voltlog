@@ -11,14 +11,22 @@ Este guia foi feito para você conseguir **compilar o aplicativo Android, public
 
 A Google Play exige um link público com a Política de Privacidade (já configurada em `public/privacy.html` com o e-mail `app.voltlog@gmail.com`).
 
-1. Abra seu repositório no GitHub (`ricardofjayme/voltlog`).
-2. Vá em **Settings** (Configurações do repositório) > menu esquerdo **Pages**.
-3. Em **Build and deployment > Source**, mude de *Deploy from a branch* para **GitHub Actions**.
-4. Agora clique na aba **Actions** no topo do repositório.
-5. No menu esquerdo, clique em **Deploy Privacy Policy (GitHub Pages)** e depois em **Run workflow > Run workflow**.
-6. Aguarde ~1 minuto até ficar verde (`✓`). Sua URL pública gratuita será:
-   `https://ricardofjayme.github.io/voltlog/privacy.html`
-   *(Abra esse link no navegador para confirmar que carregou direitinho).*
+> **Importante (conta GitHub Free):** No plano gratuito do GitHub, o **GitHub Pages só funciona em repositórios Públicos** (se o repositório `voltlog` estiver Privado, o workflow de Pages dá erro `HttpError: Not Found`). Escolha uma das duas opções abaixo:
+
+### Opção 1 — Manter o `voltlog` Privado + criar um repo público só para a Política (Recomendado!)
+1. Crie um repositório **Público** separado no GitHub chamado `voltlog-privacy` (com apenas 1 arquivo: copie o conteúdo de `public/privacy.html` e salve nele como `privacy.html`).
+2. Nesse novo repositório, vá em **Settings > Pages**.
+3. Em **Build and deployment > Source**, deixe **Deploy from a branch**, selecione `main` e `/ (root)`, e clique em **Save**.
+4. Em ~1 minuto sua URL pública gratuita ficará no ar em:
+   `https://ricardofjayme.github.io/voltlog-privacy/privacy.html`
+   *(Assim seu código principal em `voltlog` continua 100% Privado e seguro!)*
+
+### Opção 2 — Usar o próprio repositório `voltlog` (se ele estiver Público ou no GitHub Pro)
+1. Em `ricardofjayme/voltlog`, vá em **Settings > Pages**.
+2. Em **Build and deployment > Source**, mude para **GitHub Actions** *(precisa habilitar aqui antes de rodar o workflow)*.
+3. Depois vá em **Actions > Deploy Privacy Policy (GitHub Pages) > Run workflow**.
+4. Sua URL pública ficará em `https://ricardofjayme.github.io/voltlog/privacy.html`.
+   *(Se o `voltlog` estiver Público, **não** use o workflow da Keystore no Passo 3 — use a **Opção B via Google Cloud Shell**).*
 
 ---
 
