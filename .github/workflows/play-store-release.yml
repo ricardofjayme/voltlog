@@ -56,10 +56,10 @@ jobs:
           packages: 'platform-tools'
 
       - name: Install project dependencies
-        run: npm install
+        run: npm install --legacy-peer-deps
 
       - name: Install Capacitor Android build tools
-        run: npm install --no-save @capacitor/cli@7 @capacitor/android@7 @capacitor/assets
+        run: npm install --no-save --legacy-peer-deps @capacitor/cli@7 @capacitor/android@7 @capacitor/assets
 
       - name: Build web bundle (dist/)
         env:
