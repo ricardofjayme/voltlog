@@ -111,10 +111,9 @@ jobs:
 
           APP_ID=$(node << 'EOF'
           const fs = require('fs');
-          const content = fs.readFileSync('capacitor.config.ts', 'utf8');
-          const match = content.match(/appId:\s*['"]([^'"]+)['"]/);
-          if (!match) process.exit(1);
-          console.log(match[1]);
+          const cfg = JSON.parse(fs.readFileSync('capacitor.config.json', 'utf8'));
+          if (!cfg.appId) process.exit(1);
+          console.log(cfg.appId);
           EOF
           )
           echo "app_id=$APP_ID" >> "$GITHUB_OUTPUT"
