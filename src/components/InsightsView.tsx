@@ -12,7 +12,6 @@ import { useSettings } from '../context/SettingsContext';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import {
   hideInsightsNativeBanner,
-  maybeShowInsightsInterstitial,
   showInsightsNativeBanner,
 } from '../services/monetization';
 import { InsightsSummary, Vehicle } from '../types/ev';
@@ -21,6 +20,7 @@ import { formatNumber } from '../utils/calculations';
 interface InsightsViewProps {
   activeVehicle: Vehicle | undefined;
   insights: InsightsSummary;
+  suppressAd?: boolean;
   onNavigate: (
     tab: 'dashboard' | 'charges' | 'trips' | 'insights' | 'vehicle' | 'backup'
   ) => void;
@@ -29,29 +29,29 @@ interface InsightsViewProps {
 export const InsightsView: React.FC<InsightsViewProps> = ({
   activeVehicle,
   insights,
+  suppressAd = false,
   onNavigate,
 }) => {
   const { settings, t, locale } = useSettings();
-  const { isPro, isNativeAndroid, openProModal } = usePro();
+  const { isPro, isNativeAndroid, proModalOpen, openProModal } = usePro();
   const isOnline = useOnlineStatus();
   const isCompact = settings.density === 'compact';
   const sectionPad = isCompact ? 'p-3.5 sm:p-4' : 'p-4 sm:p-6';
 
   useEffect(() => {
-    if (isPro) {
+    if (isPro || suppressAd || proModalOpen) {
       hideInsightsNativeBanner();
       return;
     }
 
     if (isOnline && activeVehicle) {
       showInsightsNativeBanner(isPro);
-      maybeShowInsightsInterstitial(isPro);
     }
 
     return () => {
       hideInsightsNativeBanner();
     };
-  }, [isPro, isOnline, activeVehicle]);
+  }, [isPro, isOnline, activeVehicle, suppressAd, proModalOpen]);
 
   if (!activeVehicle) {
     return (

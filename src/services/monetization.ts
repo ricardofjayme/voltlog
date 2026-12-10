@@ -28,21 +28,15 @@ export interface PurchaseActionResult {
 }
 
 const PRO_STORAGE_KEY = 'voltlog_pro_entitlement_v1';
-const INSIGHTS_INTERSTITIAL_SESSION_KEY = 'voltlog_insights_ad_shown_session';
 
 export const PLAY_PRO_PRODUCT_ID =
   import.meta.env.VITE_PLAY_PRO_PRODUCT_ID || 'voltlog_pro_adfree';
 
 const HAS_PROD_BANNER = Boolean(import.meta.env.VITE_ADMOB_BANNER_ID);
-const HAS_PROD_INTERSTITIAL = Boolean(import.meta.env.VITE_ADMOB_INTERSTITIAL_ID);
 
 export const ADMOB_INSIGHTS_BANNER_ID =
   import.meta.env.VITE_ADMOB_BANNER_ID ||
   'ca-app-pub-3940256099942544/6300978111'; // Google official AdMob test banner ID
-
-export const ADMOB_INSIGHTS_INTERSTITIAL_ID =
-  import.meta.env.VITE_ADMOB_INTERSTITIAL_ID ||
-  'ca-app-pub-3940256099942544/1033173712'; // Google official AdMob test interstitial ID
 
 export function isNativeAndroidApp(): boolean {
   if (typeof window === 'undefined') return false;
@@ -271,6 +265,8 @@ export function subscribeAdBannerHeight(
   };
 }
 
+const DEFAULT_BANNER_CLEARANCE_PX = 72;
+
 async function ensureAdMobInitialized(): Promise<void> {
   if (!adBannerListenersRegistered) {
     adBannerListenersRegistered = true;
@@ -280,15 +276,18 @@ async function ensureAdMobInitialized(): Promise<void> {
           setNativeBannerHeight(0);
           return;
         }
-        setNativeBannerHeight(info?.height ?? 0);
+        const reported = info?.height ?? 0;
+        setNativeBannerHeight(
+          reported > 0 ? Math.max(reported + 16, DEFAULT_BANNER_CLEARANCE_PX) : 0
+        );
       });
       await AdMob.addListener(BannerAdPluginEvents.Loaded, () => {
         if (!wantsBannerVisible) {
           setNativeBannerHeight(0);
           return;
         }
-        if (currentBannerHeight === 0) {
-          setNativeBannerHeight(60);
+        if (currentBannerHeight < DEFAULT_BANNER_CLEARANCE_PX) {
+          setNativeBannerHeight(DEFAULT_BANNER_CLEARANCE_PX);
         }
       });
       await AdMob.addListener(BannerAdPluginEvents.FailedToLoad, () => {
@@ -308,13 +307,17 @@ export async function showInsightsNativeBanner(isPro: boolean): Promise<void> {
   if (isPro || !navigator.onLine || !isNativeAndroidApp()) return;
 
   wantsBannerVisible = true;
+  setNativeBannerHeight(DEFAULT_BANNER_CLEARANCE_PX);
   try {
     await ensureAdMobInitialized();
-    if (!wantsBannerVisible) return;
+    if (!wantsBannerVisible) {
+      setNativeBannerHeight(0);
+      return;
+    }
 
     await AdMob.showBanner({
       adId: ADMOB_INSIGHTS_BANNER_ID,
-      adSize: BannerAdSize.ADAPTIVE_BANNER,
+      adSize: BannerAdSize.BANNER,
       position: BannerAdPosition.BOTTOM_CENTER,
       margin: 0,
       isTesting: !HAS_PROD_BANNER,
@@ -340,26 +343,6 @@ export async function hideInsightsNativeBanner(): Promise<void> {
   }
 }
 
-/**
- * Frequency-capped interstitial (max once per app session when online and not Pro).
- */
-export async function maybeShowInsightsInterstitial(
-  isPro: boolean
-): Promise<void> {
-  if (isPro || !navigator.onLine || !isNativeAndroidApp()) return;
-
-  try {
-    if (sessionStorage.getItem(INSIGHTS_INTERSTITIAL_SESSION_KEY) === '1') {
-      return;
-    }
-    await ensureAdMobInitialized();
-    await AdMob.prepareInterstitial({
-      adId: ADMOB_INSIGHTS_INTERSTITIAL_ID,
-      isTesting: !HAS_PROD_INTERSTITIAL,
-    });
-    await AdMob.showInterstitial();
-    sessionStorage.setItem(INSIGHTS_INTERSTITIAL_SESSION_KEY, '1');
-  } catch {
-    // Graceful no-op if offline or no fill
-  }
+export async function maybeShowInsightsInterstitial(): Promise<void> {
+  // Disabled intentionally: fullscreen interstitials clip the close button under Android 15/16 edge-to-edge bars.
 }
