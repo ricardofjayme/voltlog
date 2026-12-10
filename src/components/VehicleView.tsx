@@ -1,7 +1,12 @@
-import React, { useMemo, useState } from 'react';
-import { Car, Check, Pencil, Plus, Trash2 } from 'lucide-react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { Car, Check, Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react';
 import { useSettings } from '../context/SettingsContext';
-import { EV_CATALOG } from '../data/evCatalog';
+import {
+  EvBrandCatalog,
+  getCachedEvCatalog,
+  hasSyncedRemoteCatalogInSession,
+  syncRemoteEvCatalog,
+} from '../data/evCatalog';
 import { Vehicle } from '../types/ev';
 import { formatCurrency, formatNumber } from '../utils/calculations';
 import { ConfirmDialog } from './ConfirmDialog';
@@ -34,26 +39,74 @@ export const VehicleView: React.FC<VehicleViewProps> = ({
   const [initialOdometer, setInitialOdometer] = useState('');
   const [showBrandSuggestions, setShowBrandSuggestions] = useState(false);
   const [showModelSuggestions, setShowModelSuggestions] = useState(false);
+  const [catalog, setCatalog] = useState<EvBrandCatalog[]>(() =>
+    getCachedEvCatalog()
+  );
+  const [catalogSyncing, setCatalogSyncing] = useState(false);
+  const [catalogNotice, setCatalogNotice] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Vehicle | null>(null);
 
+  const handleCatalogSync = useCallback(
+    async (manual = false) => {
+      if (manual) {
+        setCatalogSyncing(true);
+        setCatalogNotice(null);
+      }
+      try {
+        const result = await syncRemoteEvCatalog(manual);
+        setCatalog(result.brands);
+        if (manual) {
+          setCatalogNotice(
+            result.source === 'github'
+              ? t.vehicle.catalogUpdated
+              : t.vehicle.catalogOffline
+          );
+        }
+      } finally {
+        if (manual) {
+          setCatalogSyncing(false);
+        }
+      }
+    },
+    [t.vehicle.catalogOffline, t.vehicle.catalogUpdated]
+  );
+
+  useEffect(() => {
+    let active = true;
+    syncRemoteEvCatalog(false).then((result) => {
+      if (active) {
+        setCatalog(result.brands);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const ensureFreshCatalogOnRegister = () => {
+    if (!editingId && !hasSyncedRemoteCatalogInSession()) {
+      void handleCatalogSync(false);
+    }
+  };
+
   const matchingBrandEntry = useMemo(() => {
     const normalized = brand.trim().toLowerCase();
-    return EV_CATALOG.find((b) => b.brand.toLowerCase() === normalized) || null;
-  }, [brand]);
+    return catalog.find((b) => b.brand.toLowerCase() === normalized) || null;
+  }, [brand, catalog]);
 
   const filteredBrands = useMemo(() => {
     const q = brand.trim().toLowerCase();
-    if (!q) return EV_CATALOG;
-    return EV_CATALOG.filter((b) => b.brand.toLowerCase().includes(q));
-  }, [brand]);
+    if (!q) return catalog;
+    return catalog.filter((b) => b.brand.toLowerCase().includes(q));
+  }, [brand, catalog]);
 
   const filteredModels = useMemo(() => {
     const q = model.trim().toLowerCase();
     const list = matchingBrandEntry
       ? matchingBrandEntry.models
-      : EV_CATALOG.flatMap((b) =>
+      : catalog.flatMap((b) =>
           b.models.map((m) => ({
             ...m,
             brandName: b.brand,
@@ -61,7 +114,7 @@ export const VehicleView: React.FC<VehicleViewProps> = ({
         );
     if (!q) return list;
     return list.filter((m) => m.model.toLowerCase().includes(q));
-  }, [matchingBrandEntry, model]);
+  }, [catalog, matchingBrandEntry, model]);
 
   const resetForm = () => {
     setEditingId(null);
@@ -72,6 +125,7 @@ export const VehicleView: React.FC<VehicleViewProps> = ({
     setEnergyRate('');
     setInitialOdometer('');
     setFormError(null);
+    setCatalogNotice(null);
   };
 
   const startEdit = (v: Vehicle) => {
@@ -86,12 +140,13 @@ export const VehicleView: React.FC<VehicleViewProps> = ({
     );
     setFormError(null);
     setSavedNotice(null);
+    setCatalogNotice(null);
   };
 
   const handleSelectBrand = (selectedBrand: string) => {
     setBrand(selectedBrand);
     setShowBrandSuggestions(false);
-    const entry = EV_CATALOG.find((b) => b.brand === selectedBrand);
+    const entry = catalog.find((b) => b.brand === selectedBrand);
     if (entry && !entry.models.some((m) => m.model === model)) {
       setModel('');
     }
@@ -177,8 +232,8 @@ export const VehicleView: React.FC<VehicleViewProps> = ({
       <section
         className={`min-w-0 rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 lg:col-span-7 ${sectionPad}`}
       >
-        <div className="flex items-center justify-between gap-4">
-          <div>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0 flex-1">
             <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
               {editingId ? t.vehicle.editTitle : t.vehicle.registerTitle}
             </h2>
@@ -186,7 +241,7 @@ export const VehicleView: React.FC<VehicleViewProps> = ({
               {t.vehicle.subtitle}
             </p>
           </div>
-          {editingId && (
+          {editingId ? (
             <button
               type="button"
               onClick={resetForm}
@@ -194,8 +249,28 @@ export const VehicleView: React.FC<VehicleViewProps> = ({
             >
               {t.vehicle.cancelEdit}
             </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => void handleCatalogSync(true)}
+              disabled={catalogSyncing}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900 disabled:opacity-60 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700 whitespace-nowrap shrink-0"
+            >
+              <RefreshCw
+                className={`h-3.5 w-3.5 ${catalogSyncing ? 'animate-spin' : ''}`}
+              />
+              {catalogSyncing
+                ? t.vehicle.refreshingCatalog
+                : t.vehicle.refreshCatalog}
+            </button>
           )}
         </div>
+
+        {catalogNotice && (
+          <div className="mt-3 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600 dark:border-slate-800 dark:bg-slate-800/60 dark:text-slate-300">
+            {catalogNotice}
+          </div>
+        )}
 
         <form onSubmit={handleSubmit} className="mt-6 space-y-5">
           {/* Brand Combobox */}
@@ -214,7 +289,10 @@ export const VehicleView: React.FC<VehicleViewProps> = ({
                 setBrand(e.target.value);
                 setShowBrandSuggestions(true);
               }}
-              onFocus={() => setShowBrandSuggestions(true)}
+              onFocus={() => {
+                setShowBrandSuggestions(true);
+                ensureFreshCatalogOnRegister();
+              }}
               onBlur={() => setTimeout(() => setShowBrandSuggestions(false), 160)}
               placeholder={t.vehicle.brandPlaceholder}
               autoComplete="off"
@@ -260,7 +338,10 @@ export const VehicleView: React.FC<VehicleViewProps> = ({
                 setModel(e.target.value);
                 setShowModelSuggestions(true);
               }}
-              onFocus={() => setShowModelSuggestions(true)}
+              onFocus={() => {
+                setShowModelSuggestions(true);
+                ensureFreshCatalogOnRegister();
+              }}
               onBlur={() => setTimeout(() => setShowModelSuggestions(false), 160)}
               placeholder={t.vehicle.modelPlaceholder}
               autoComplete="off"

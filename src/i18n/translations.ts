@@ -197,6 +197,10 @@ export interface Translations {
     errOdometer: string;
     savedNew: string;
     savedEdit: string;
+    refreshCatalog: string;
+    refreshingCatalog: string;
+    catalogUpdated: string;
+    catalogOffline: string;
   };
   charges: {
     needVehicleTitle: string;
@@ -588,9 +592,9 @@ export const TRANSLATIONS: Record<AppLanguage, Translations> = {
         'Escolha nas listas sugeridas para pré-preencher a bateria ou digite livremente qualquer marca, modelo e capacidade.',
       cancelEdit: 'Cancelar edição',
       brandLabel: 'Marca do veículo',
-      brandPlaceholder: 'Ex.: BYD, Volvo, Tesla, GWM ou digite outra...',
+      brandPlaceholder: 'Ex.: BYD, Geely, GWM, Volvo ou digite outra...',
       modelLabel: 'Modelo do veículo',
-      modelPlaceholder: 'Ex.: Dolphin GS, EX30, Model 3 ou digite manualmente...',
+      modelPlaceholder: 'Ex.: Dolphin GS, EX5, EX30 ou digite manualmente...',
       modelsCount: 'modelo(s)',
       capacityLabel: 'Capacidade da bateria (kWh / kW)',
       capacityHint: 'Editável manualmente a qualquer momento.',
@@ -619,6 +623,10 @@ export const TRANSLATIONS: Record<AppLanguage, Translations> = {
       errOdometer: 'Odômetro inicial inválido.',
       savedNew: 'Veículo cadastrado com sucesso.',
       savedEdit: 'Dados do veículo atualizados e recargas recalculadas.',
+      refreshCatalog: 'Atualizar lista',
+      refreshingCatalog: 'Atualizando...',
+      catalogUpdated: 'Lista de marcas e modelos atualizada.',
+      catalogOffline: 'Não foi possível buscar atualizações; usando lista local do aplicativo.',
     },
     charges: {
       needVehicleTitle: 'Cadastre um veículo primeiro',
@@ -1029,9 +1037,9 @@ export const TRANSLATIONS: Record<AppLanguage, Translations> = {
         'Select from suggested lists to pre-fill battery capacity, or freely type any brand, model, and capacity.',
       cancelEdit: 'Cancel edit',
       brandLabel: 'Vehicle brand',
-      brandPlaceholder: 'e.g., BYD, Volvo, Tesla, or type any...',
+      brandPlaceholder: 'e.g., BYD, Geely, Volvo, Tesla, or type any...',
       modelLabel: 'Vehicle model',
-      modelPlaceholder: 'e.g., Dolphin GS, EX30, Model 3, or type manually...',
+      modelPlaceholder: 'e.g., Dolphin GS, EX5, EX30, or type manually...',
       modelsCount: 'model(s)',
       capacityLabel: 'Battery capacity (kWh / kW)',
       capacityHint: 'Freely editable at any time.',
@@ -1060,6 +1068,10 @@ export const TRANSLATIONS: Record<AppLanguage, Translations> = {
       errOdometer: 'Invalid reference odometer.',
       savedNew: 'Vehicle added successfully.',
       savedEdit: 'Vehicle updated and charge records recalculated.',
+      refreshCatalog: 'Update catalog',
+      refreshingCatalog: 'Updating...',
+      catalogUpdated: 'Brands and models catalog updated.',
+      catalogOffline: 'Could not reach updates; using built-in vehicle catalog.',
     },
     charges: {
       needVehicleTitle: 'Add a vehicle first',
@@ -1468,9 +1480,9 @@ export const TRANSLATIONS: Record<AppLanguage, Translations> = {
         'Elige de las listas sugeridas para completar la batería o escribe libremente marca, modelo y capacidad.',
       cancelEdit: 'Cancelar edición',
       brandLabel: 'Marca del vehículo',
-      brandPlaceholder: 'Ej.: BYD, Volvo, Tesla, o escribe otra...',
+      brandPlaceholder: 'Ej.: BYD, Geely, Volvo, Tesla, o escribe otra...',
       modelLabel: 'Modelo del vehículo',
-      modelPlaceholder: 'Ej.: Dolphin GS, EX30, Model 3, o escribe...',
+      modelPlaceholder: 'Ej.: Dolphin GS, EX5, EX30, o escribe...',
       modelsCount: 'modelo(s)',
       capacityLabel: 'Capacidad de batería (kWh / kW)',
       capacityHint: 'Editable manualmente en cualquier momento.',
@@ -1499,6 +1511,10 @@ export const TRANSLATIONS: Record<AppLanguage, Translations> = {
       errOdometer: 'Odómetro de referencia inválido.',
       savedNew: 'Vehículo registrado con éxito.',
       savedEdit: 'Vehículo actualizado y cargas recalculadas.',
+      refreshCatalog: 'Actualizar lista',
+      refreshingCatalog: 'Actualizando...',
+      catalogUpdated: 'Lista de marcas y modelos actualizada.',
+      catalogOffline: 'No se pudo buscar actualizaciones; usando lista local de la app.',
     },
     charges: {
       needVehicleTitle: 'Registra un vehículo primero',
