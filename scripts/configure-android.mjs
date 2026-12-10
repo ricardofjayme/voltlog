@@ -84,7 +84,49 @@ gradle = gradle.replace(
   /compileSdk(?:Version)?\s+(\d+)/g,
   (full, val) => full.replace(val, String(Math.max(36, Number.parseInt(val, 10))))
 );
+gradle = gradle.replace(/minifyEnabled\s+false/g, 'minifyEnabled true');
+gradle = gradle.replace(/proguard-android\.txt/g, 'proguard-android-optimize.txt');
 fs.writeFileSync(gradlePath, gradle, 'utf8');
+
+// 2b. Append safe R8/ProGuard keep rules for Capacitor, AdMob, and Play Billing
+const proguardPath = path.join(root, 'android/app/proguard-rules.pro');
+const voltlogProguardMarker = '# --- VoltLog Capacitor + AdMob + Play Billing R8 rules ---';
+const voltlogProguardRules = `
+${voltlogProguardMarker}
+-keepattributes Signature,*Annotation*,AnnotationDefault,EnclosingMethod,InnerClasses
+-keep class com.getcapacitor.** { *; }
+-keep @com.getcapacitor.annotation.CapacitorPlugin public class * { *; }
+-keep public class * extends com.getcapacitor.Plugin { *; }
+-keep @interface com.getcapacitor.annotation.** { *; }
+-keep @interface com.getcapacitor.PluginMethod { *; }
+-keepclassmembers class * {
+    @android.webkit.JavascriptInterface <methods>;
+}
+
+# @capacitor-community/admob & Google Mobile Ads
+-keep class com.getcapacitor.community.admob.** { *; }
+-keep class com.google.android.gms.ads.** { *; }
+-keep public class com.google.android.gms.ads.internal.** { *; }
+-keepnames @com.google.android.gms.common.annotation.KeepName class *
+-keepclassmembernames class * {
+    @com.google.android.gms.common.annotation.KeepName *;
+}
+
+# @capgo/native-purchases & Google Play Billing
+-keep class ee.forgr.** { *; }
+-keep class com.android.vending.billing.** { *; }
+-keep class com.android.billingclient.** { *; }
+-keep class com.google.android.play.core.** { *; }
+-dontwarn com.google.android.play.core.**
+`;
+if (fs.existsSync(proguardPath)) {
+  const existingProguard = fs.readFileSync(proguardPath, 'utf8');
+  if (!existingProguard.includes(voltlogProguardMarker)) {
+    fs.writeFileSync(proguardPath, existingProguard + '\n' + voltlogProguardRules, 'utf8');
+  }
+} else {
+  fs.writeFileSync(proguardPath, voltlogProguardRules, 'utf8');
+}
 
 // 3. Prepare assets/ for @capacitor/assets (requires >=1024x1024 icons and >=2732x2732 splash)
 const androidAssetsSourceDir = path.join(root, 'store-assets/android-assets');
