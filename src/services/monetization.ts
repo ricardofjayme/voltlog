@@ -1,6 +1,7 @@
 import { Capacitor } from '@capacitor/core';
 import {
   AdMob,
+  BannerAdPluginEvents,
   BannerAdPosition,
   BannerAdSize,
 } from '@capacitor-community/admob';
@@ -237,8 +238,67 @@ export async function restorePlayPurchases(): Promise<PurchaseActionResult> {
 }
 
 let adMobInitialized = false;
+let adBannerListenersRegistered = false;
+let wantsBannerVisible = false;
+let currentBannerHeight = 0;
+const bannerHeightListeners = new Set<(height: number) => void>();
+
+function setNativeBannerHeight(height: number): void {
+  const normalized = Math.max(0, Math.round(height));
+  currentBannerHeight = normalized;
+  if (typeof document !== 'undefined') {
+    document.documentElement.style.setProperty(
+      '--admob-banner-offset',
+      `${normalized}px`
+    );
+  }
+  for (const listener of bannerHeightListeners) {
+    listener(normalized);
+  }
+}
+
+export function getAdBannerHeight(): number {
+  return currentBannerHeight;
+}
+
+export function subscribeAdBannerHeight(
+  listener: (height: number) => void
+): () => void {
+  bannerHeightListeners.add(listener);
+  listener(currentBannerHeight);
+  return () => {
+    bannerHeightListeners.delete(listener);
+  };
+}
 
 async function ensureAdMobInitialized(): Promise<void> {
+  if (!adBannerListenersRegistered) {
+    adBannerListenersRegistered = true;
+    try {
+      await AdMob.addListener(BannerAdPluginEvents.SizeChanged, (info) => {
+        if (!wantsBannerVisible) {
+          setNativeBannerHeight(0);
+          return;
+        }
+        setNativeBannerHeight(info?.height ?? 0);
+      });
+      await AdMob.addListener(BannerAdPluginEvents.Loaded, () => {
+        if (!wantsBannerVisible) {
+          setNativeBannerHeight(0);
+          return;
+        }
+        if (currentBannerHeight === 0) {
+          setNativeBannerHeight(60);
+        }
+      });
+      await AdMob.addListener(BannerAdPluginEvents.FailedToLoad, () => {
+        setNativeBannerHeight(0);
+      });
+    } catch {
+      // Ignore listener registration errors outside native runtime
+    }
+  }
+
   if (adMobInitialized) return;
   await AdMob.initialize({});
   adMobInitialized = true;
@@ -247,8 +307,11 @@ async function ensureAdMobInitialized(): Promise<void> {
 export async function showInsightsNativeBanner(isPro: boolean): Promise<void> {
   if (isPro || !navigator.onLine || !isNativeAndroidApp()) return;
 
+  wantsBannerVisible = true;
   try {
     await ensureAdMobInitialized();
+    if (!wantsBannerVisible) return;
+
     await AdMob.showBanner({
       adId: ADMOB_INSIGHTS_BANNER_ID,
       adSize: BannerAdSize.ADAPTIVE_BANNER,
@@ -256,12 +319,19 @@ export async function showInsightsNativeBanner(isPro: boolean): Promise<void> {
       margin: 0,
       isTesting: !HAS_PROD_BANNER,
     });
+
+    if (!wantsBannerVisible) {
+      await AdMob.hideBanner();
+      setNativeBannerHeight(0);
+    }
   } catch {
-    // Graceful no-op when offline or ad fails to fill
+    setNativeBannerHeight(0);
   }
 }
 
 export async function hideInsightsNativeBanner(): Promise<void> {
+  wantsBannerVisible = false;
+  setNativeBannerHeight(0);
   if (!isNativeAndroidApp()) return;
   try {
     await AdMob.hideBanner();

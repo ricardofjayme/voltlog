@@ -86,7 +86,7 @@ jobs:
           fi
           npx cap add android
           node scripts/configure-android.mjs
-          npx capacitor-assets generate --android --iconBackgroundColor '#0F172A' --splashBackgroundColor '#0F172A' || true
+          npx capacitor-assets generate --android --iconBackgroundColor '#0F172A' --splashBackgroundColor '#0F172A'
           node scripts/configure-android.mjs --verify-icons
           npx cap sync android
 

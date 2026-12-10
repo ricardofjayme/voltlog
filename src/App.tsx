@@ -280,7 +280,7 @@ export default function App() {
         </aside>
 
         {/* Main Content Viewport */}
-        <div className="flex min-w-0 flex-1 flex-col pb-20 lg:pb-0">
+        <div className="flex min-w-0 flex-1 flex-col pb-[calc(5rem+var(--admob-banner-offset,0px))] lg:pb-0">
           {/* Top Bar */}
           <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b border-slate-200 bg-white/95 px-4 backdrop-blur-xs dark:border-slate-800 dark:bg-slate-900/95 sm:px-8">
             <div className="flex min-w-0 items-center gap-3">
@@ -420,7 +420,7 @@ export default function App() {
 
       {/* Mobile Bottom Navigation */}
       <nav
-        className="fixed right-0 bottom-0 left-0 z-30 flex h-14 items-center justify-around border-t border-slate-200 bg-white px-1 dark:border-slate-800 dark:bg-slate-900 lg:hidden"
+        className="fixed right-0 bottom-[var(--admob-banner-offset,0px)] left-0 z-30 flex h-14 items-center justify-around border-t border-slate-200 bg-white px-1 transition-[bottom] duration-150 dark:border-slate-800 dark:bg-slate-900 lg:hidden"
         aria-label="Mobile navigation"
       >
         {navItems.map((item) => {

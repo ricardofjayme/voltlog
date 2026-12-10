@@ -86,19 +86,19 @@ gradle = gradle.replace(
 );
 fs.writeFileSync(gradlePath, gradle, 'utf8');
 
-// 3. Prepare assets/ from public/pwa-512x512.png for @capacitor/assets
-// Note: provide icon-only.png + splash.png (avoid icon-foreground.png without icon-background.png)
-if (fs.existsSync(sourceIconPath)) {
-  fs.mkdirSync(assetsDir, { recursive: true });
-  const unusedForeground = path.join(assetsDir, 'icon-foreground.png');
-  if (fs.existsSync(unusedForeground)) {
-    fs.rmSync(unusedForeground);
-  }
-  for (const filename of ['icon-only.png', 'splash.png']) {
-    const dest = path.join(assetsDir, filename);
-    if (!fs.existsSync(dest)) {
-      fs.copyFileSync(sourceIconPath, dest);
-    }
+// 3. Prepare assets/ for @capacitor/assets (requires >=1024x1024 icons and >=2732x2732 splash)
+const androidAssetsSourceDir = path.join(root, 'store-assets/android-assets');
+fs.mkdirSync(assetsDir, { recursive: true });
+for (const filename of [
+  'icon-only.png',
+  'icon-foreground.png',
+  'icon-background.png',
+  'splash.png',
+]) {
+  const src = path.join(androidAssetsSourceDir, filename);
+  const dest = path.join(assetsDir, filename);
+  if (fs.existsSync(src)) {
+    fs.copyFileSync(src, dest);
   }
 }
 

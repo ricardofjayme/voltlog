@@ -1,11 +1,13 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { useSettings } from './SettingsContext';
 import {
+  getAdBannerHeight,
   isNativeAndroidApp,
   loadCachedEntitlement,
   ProEntitlement,
   purchasePlayProAdFree,
   restorePlayPurchases,
+  subscribeAdBannerHeight,
   syncPlayBillingEntitlement,
 } from '../services/monetization';
 
@@ -13,6 +15,7 @@ interface ProContextValue {
   entitlement: ProEntitlement;
   isPro: boolean;
   isNativeAndroid: boolean;
+  adBannerHeight: number;
   isBusy: boolean;
   proModalOpen: boolean;
   feedback: { type: 'success' | 'info' | 'error'; text: string } | null;
@@ -32,6 +35,9 @@ export const ProProvider: React.FC<{ children: React.ReactNode }> = ({
   const [entitlement, setEntitlement] = useState<ProEntitlement>(() =>
     loadCachedEntitlement()
   );
+  const [adBannerHeight, setAdBannerHeight] = useState<number>(() =>
+    getAdBannerHeight()
+  );
   const [isBusy, setIsBusy] = useState(false);
   const [proModalOpen, setProModalOpen] = useState(false);
   const [feedback, setFeedback] = useState<{
@@ -42,6 +48,7 @@ export const ProProvider: React.FC<{ children: React.ReactNode }> = ({
   const isNativeAndroid = isNativeAndroidApp();
 
   useEffect(() => {
+    const unsubscribe = subscribeAdBannerHeight(setAdBannerHeight);
     let mounted = true;
     syncPlayBillingEntitlement().then((synced) => {
       if (mounted) {
@@ -50,6 +57,7 @@ export const ProProvider: React.FC<{ children: React.ReactNode }> = ({
     });
     return () => {
       mounted = false;
+      unsubscribe();
     };
   }, []);
 
@@ -118,6 +126,7 @@ export const ProProvider: React.FC<{ children: React.ReactNode }> = ({
         entitlement,
         isPro: entitlement.isPro,
         isNativeAndroid,
+        adBannerHeight,
         isBusy,
         proModalOpen,
         feedback,
