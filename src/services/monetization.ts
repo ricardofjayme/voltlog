@@ -175,7 +175,7 @@ export async function purchasePlayProAdFree(): Promise<PurchaseActionResult> {
         source: 'google_play',
       };
       saveEntitlement(next);
-      await hideInsightsNativeBanner();
+      await hideInsightsNativeBanner(true);
       return {
         ok: true,
         isPro: true,
@@ -217,7 +217,7 @@ export async function restorePlayPurchases(): Promise<PurchaseActionResult> {
   try {
     const entitlement = await syncPlayBillingEntitlement();
     if (entitlement.isPro) {
-      await hideInsightsNativeBanner();
+      await hideInsightsNativeBanner(true);
       return { ok: true, isPro: true, code: 'restored' };
     }
     return { ok: false, isPro: false, code: 'not_found' };
@@ -234,8 +234,20 @@ export async function restorePlayPurchases(): Promise<PurchaseActionResult> {
 let adMobInitialized = false;
 let adBannerListenersRegistered = false;
 let wantsBannerVisible = false;
+let hasCreatedBanner = false;
+let isBannerHidden = false;
+let bannerLoadedSuccessfully = false;
 let currentBannerHeight = 0;
+let bannerOpQueue: Promise<void> = Promise.resolve();
 const bannerHeightListeners = new Set<(height: number) => void>();
+
+function enqueueBannerOp(task: () => Promise<void>): Promise<void> {
+  const next = bannerOpQueue.then(task, task);
+  bannerOpQueue = next.catch(() => {
+    // Keep queue alive after individual operation failures
+  });
+  return next;
+}
 
 function setNativeBannerHeight(height: number): void {
   const normalized = Math.max(0, Math.round(height));
@@ -267,6 +279,13 @@ export function subscribeAdBannerHeight(
 
 const DEFAULT_BANNER_CLEARANCE_PX = 72;
 
+function computeClearanceFromBannerHeight(reportedHeight?: number): number {
+  if (!reportedHeight || reportedHeight <= 0) {
+    return DEFAULT_BANNER_CLEARANCE_PX;
+  }
+  return Math.max(reportedHeight + 16, DEFAULT_BANNER_CLEARANCE_PX);
+}
+
 async function ensureAdMobInitialized(): Promise<void> {
   if (!adBannerListenersRegistered) {
     adBannerListenersRegistered = true;
@@ -278,10 +297,11 @@ async function ensureAdMobInitialized(): Promise<void> {
         }
         const reported = info?.height ?? 0;
         setNativeBannerHeight(
-          reported > 0 ? Math.max(reported + 16, DEFAULT_BANNER_CLEARANCE_PX) : 0
+          reported > 0 ? computeClearanceFromBannerHeight(reported) : 0
         );
       });
       await AdMob.addListener(BannerAdPluginEvents.Loaded, () => {
+        bannerLoadedSuccessfully = true;
         if (!wantsBannerVisible) {
           setNativeBannerHeight(0);
           return;
@@ -291,6 +311,7 @@ async function ensureAdMobInitialized(): Promise<void> {
         }
       });
       await AdMob.addListener(BannerAdPluginEvents.FailedToLoad, () => {
+        bannerLoadedSuccessfully = false;
         setNativeBannerHeight(0);
       });
     } catch {
@@ -303,44 +324,119 @@ async function ensureAdMobInitialized(): Promise<void> {
   adMobInitialized = true;
 }
 
+async function showFreshInsightsBanner(): Promise<void> {
+  if (hasCreatedBanner) {
+    try {
+      await AdMob.removeBanner();
+    } catch {
+      // Ignore remove errors when recreating banner
+    }
+    hasCreatedBanner = false;
+    isBannerHidden = false;
+    bannerLoadedSuccessfully = false;
+  }
+
+  await AdMob.showBanner({
+    adId: ADMOB_INSIGHTS_BANNER_ID,
+    adSize: BannerAdSize.BANNER,
+    position: BannerAdPosition.BOTTOM_CENTER,
+    margin: 0,
+    isTesting: !HAS_PROD_BANNER,
+  });
+  hasCreatedBanner = true;
+  isBannerHidden = false;
+}
+
 export async function showInsightsNativeBanner(isPro: boolean): Promise<void> {
   if (isPro || !navigator.onLine || !isNativeAndroidApp()) return;
 
   wantsBannerVisible = true;
   setNativeBannerHeight(DEFAULT_BANNER_CLEARANCE_PX);
-  try {
-    await ensureAdMobInitialized();
+
+  await enqueueBannerOp(async () => {
     if (!wantsBannerVisible) {
       setNativeBannerHeight(0);
       return;
     }
 
-    await AdMob.showBanner({
-      adId: ADMOB_INSIGHTS_BANNER_ID,
-      adSize: BannerAdSize.BANNER,
-      position: BannerAdPosition.BOTTOM_CENTER,
-      margin: 0,
-      isTesting: !HAS_PROD_BANNER,
-    });
+    try {
+      await ensureAdMobInitialized();
+      if (!wantsBannerVisible) {
+        setNativeBannerHeight(0);
+        return;
+      }
 
-    if (!wantsBannerVisible) {
-      await AdMob.hideBanner();
+      if (hasCreatedBanner && bannerLoadedSuccessfully) {
+        if (isBannerHidden) {
+          try {
+            await AdMob.resumeBanner();
+            isBannerHidden = false;
+          } catch {
+            // Native banner was reclaimed; recreate cleanly below
+            hasCreatedBanner = false;
+            isBannerHidden = false;
+            bannerLoadedSuccessfully = false;
+          }
+        }
+
+        if (hasCreatedBanner) {
+          const size = await AdMob.getBannerSize().catch(() => null);
+          if (size && size.height > 0) {
+            if (wantsBannerVisible) {
+              setNativeBannerHeight(computeClearanceFromBannerHeight(size.height));
+            }
+          } else {
+            await showFreshInsightsBanner();
+          }
+        } else {
+          await showFreshInsightsBanner();
+        }
+      } else {
+        await showFreshInsightsBanner();
+      }
+
+      if (!wantsBannerVisible && hasCreatedBanner && !isBannerHidden) {
+        await AdMob.hideBanner().catch(() => {});
+        isBannerHidden = true;
+        setNativeBannerHeight(0);
+      }
+    } catch {
+      hasCreatedBanner = false;
+      isBannerHidden = false;
+      bannerLoadedSuccessfully = false;
       setNativeBannerHeight(0);
     }
-  } catch {
-    setNativeBannerHeight(0);
-  }
+  });
 }
 
-export async function hideInsightsNativeBanner(): Promise<void> {
+export async function hideInsightsNativeBanner(destroy = false): Promise<void> {
   wantsBannerVisible = false;
   setNativeBannerHeight(0);
   if (!isNativeAndroidApp()) return;
-  try {
-    await AdMob.hideBanner();
-  } catch {
-    // Ignore hide errors
-  }
+
+  await enqueueBannerOp(async () => {
+    if (wantsBannerVisible && !destroy) {
+      return;
+    }
+
+    try {
+      if (destroy) {
+        if (hasCreatedBanner) {
+          await AdMob.removeBanner();
+        }
+        hasCreatedBanner = false;
+        isBannerHidden = false;
+        bannerLoadedSuccessfully = false;
+      } else if (hasCreatedBanner && !isBannerHidden) {
+        await AdMob.hideBanner();
+        isBannerHidden = true;
+      }
+    } catch {
+      hasCreatedBanner = false;
+      isBannerHidden = false;
+      bannerLoadedSuccessfully = false;
+    }
+  });
 }
 
 export async function maybeShowInsightsInterstitial(): Promise<void> {

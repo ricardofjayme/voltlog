@@ -39,14 +39,12 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
   const sectionPad = isCompact ? 'p-3.5 sm:p-4' : 'p-4 sm:p-6';
 
   useEffect(() => {
-    if (isPro || suppressAd || proModalOpen) {
+    if (isPro || suppressAd || proModalOpen || !isOnline || !activeVehicle) {
       hideInsightsNativeBanner();
       return;
     }
 
-    if (isOnline && activeVehicle) {
-      showInsightsNativeBanner(isPro);
-    }
+    showInsightsNativeBanner(isPro);
 
     return () => {
       hideInsightsNativeBanner();
