@@ -428,6 +428,15 @@ export default function App() {
         </div>
       </div>
 
+      {/* Solid Backdrop Dock for Native AdMob Banner (prevents content from scrolling visibly behind the ad) */}
+      {adBannerHeight > 0 && (
+        <div
+          aria-hidden="true"
+          className="fixed right-0 bottom-0 left-0 z-20 border-t border-slate-200 bg-slate-100 dark:border-slate-800 dark:bg-slate-950 lg:hidden"
+          style={{ height: `${adBannerHeight}px` }}
+        />
+      )}
+
       {/* Mobile Bottom Navigation */}
       <nav
         className="fixed right-0 bottom-0 left-0 z-30 flex h-14 items-center justify-around border-t border-slate-200 bg-white px-1 transition-[bottom] duration-150 dark:border-slate-800 dark:bg-slate-900 lg:hidden"

@@ -1,14 +1,18 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
+  AlertTriangle,
   BatteryCharging,
   Pencil,
   Plus,
   Search,
   Trash2,
+  X,
 } from 'lucide-react';
 import { useSettings } from '../context/SettingsContext';
 import { ChargeLog, ChargeType, Trip, Vehicle } from '../types/ev';
 import {
+  ChargeIntervalAnomaly,
+  detectAnomalousChargeInterval,
   formatCurrency,
   formatDateTime,
   formatNumber,
@@ -85,6 +89,13 @@ export const ChargesView: React.FC<ChargesViewProps> = ({
   const [cost, setCost] = useState('');
   const [location, setLocation] = useState('');
   const [notes, setNotes] = useState('');
+  const [skipPreviousInterval, setSkipPreviousInterval] = useState(false);
+  const [pendingAnomaly, setPendingAnomaly] = useState<{
+    charge: ChargeLog;
+    anomaly: ChargeIntervalAnomaly;
+    previousOdometerKm: number;
+    previousEndPercent: number;
+  } | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [savedBanner, setSavedBanner] = useState<string | null>(null);
 
@@ -98,6 +109,17 @@ export const ChargesView: React.FC<ChargesViewProps> = ({
       setSelectedTripId(activeTrip ? activeTrip.id : '');
     }
   }, [activeTrip, editingId]);
+
+  useEffect(() => {
+    if (!pendingAnomaly) return;
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setPendingAnomaly(null);
+      }
+    };
+    window.addEventListener('keydown', handleKey);
+    return () => window.removeEventListener('keydown', handleKey);
+  }, [pendingAnomaly]);
 
   const referencePreviousCharge = useMemo(() => {
     if (!activeVehicle) return null;
@@ -131,7 +153,12 @@ export const ChargesView: React.FC<ChargesViewProps> = ({
     let distanceKm: number | null = null;
     let pctConsumed: number | null = null;
 
-    if (referencePreviousCharge && startPercent !== '' && !Number.isNaN(s)) {
+    if (
+      referencePreviousCharge &&
+      !skipPreviousInterval &&
+      startPercent !== '' &&
+      !Number.isNaN(s)
+    ) {
       const diffPct = Math.max(0, referencePreviousCharge.endPercent - s);
       pctConsumed = roundTo(diffPct, 1);
       kwhConsumed = roundTo(
@@ -140,7 +167,12 @@ export const ChargesView: React.FC<ChargesViewProps> = ({
       );
     }
 
-    if (referencePreviousCharge && odometerKm !== '' && !Number.isNaN(odo)) {
+    if (
+      referencePreviousCharge &&
+      !skipPreviousInterval &&
+      odometerKm !== '' &&
+      !Number.isNaN(odo)
+    ) {
       const dist = odo - referencePreviousCharge.odometerKm;
       distanceKm = dist >= 0 ? roundTo(dist, 1) : null;
     }
@@ -151,7 +183,14 @@ export const ChargesView: React.FC<ChargesViewProps> = ({
       distanceKm,
       pctConsumed,
     };
-  }, [activeVehicle, startPercent, endPercent, odometerKm, referencePreviousCharge]);
+  }, [
+    activeVehicle,
+    startPercent,
+    endPercent,
+    odometerKm,
+    referencePreviousCharge,
+    skipPreviousInterval,
+  ]);
 
   if (!activeVehicle) {
     return (
@@ -186,6 +225,8 @@ export const ChargesView: React.FC<ChargesViewProps> = ({
     setCost('');
     setLocation('');
     setNotes('');
+    setSkipPreviousInterval(false);
+    setPendingAnomaly(null);
     setFormError(null);
   };
 
@@ -201,6 +242,8 @@ export const ChargesView: React.FC<ChargesViewProps> = ({
     setCost(c.cost !== null && c.cost !== undefined ? String(c.cost) : '');
     setLocation(c.location || '');
     setNotes(c.notes || '');
+    setSkipPreviousInterval(Boolean(c.skipPreviousInterval));
+    setPendingAnomaly(null);
     setFormError(null);
     setSavedBanner(null);
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -292,19 +335,58 @@ export const ChargesView: React.FC<ChargesViewProps> = ({
       cost: parsedCost,
       location: location.trim() || undefined,
       notes: notes.trim() || undefined,
+      skipPreviousInterval: referencePreviousCharge ? skipPreviousInterval : false,
     };
 
-    onSaveCharge(newCharge);
+    if (referencePreviousCharge && !skipPreviousInterval) {
+      const anomaly = detectAnomalousChargeInterval({
+        previousCharge: referencePreviousCharge,
+        newOdometerKm: odo,
+        newStartPercent: s,
+        vehicle: activeVehicle,
+        existingCharges: vehicleCharges,
+        completedTrips: vehicleTrips.filter((tr) => tr.status === 'completed'),
+        excludeChargeId: editingId,
+      });
+
+      if (anomaly) {
+        setPendingAnomaly({
+          charge: newCharge,
+          anomaly,
+          previousOdometerKm: referencePreviousCharge.odometerKm,
+          previousEndPercent: referencePreviousCharge.endPercent,
+        });
+        return;
+      }
+    }
+
+    commitSaveCharge(newCharge);
+  };
+
+  const commitSaveCharge = (chargeToSave: ChargeLog) => {
+    onSaveCharge(chargeToSave);
+
+    let summarySuffix = '';
+    if (chargeToSave.skipPreviousInterval) {
+      summarySuffix = ` · ${t.charges.tableBaseReset}`;
+    } else if (referencePreviousCharge) {
+      const dist = roundTo(
+        Math.max(0, chargeToSave.odometerKm - referencePreviousCharge.odometerKm),
+        1
+      );
+      const consumedPct = Math.max(
+        0,
+        referencePreviousCharge.endPercent - chargeToSave.startPercent
+      );
+      const consumedKwh = roundTo(
+        (consumedPct / 100) * activeVehicle.batteryCapacityKwh,
+        2
+      );
+      summarySuffix = ` · ${formatNumber(consumedKwh, 2, locale)} ${t.charges.savedSummaryConsumed} · ${formatNumber(dist, 0, locale)} ${t.charges.savedSummaryDist}`;
+    }
+
     setSavedBanner(
-      `+${formatNumber(kwhAdded, 2, locale)} ${t.charges.savedSummaryAdded}${
-        preview?.kwhConsumed !== null && preview?.kwhConsumed !== undefined
-          ? ` · ${formatNumber(preview.kwhConsumed, 2, locale)} ${t.charges.savedSummaryConsumed}`
-          : ''
-      }${
-        preview?.distanceKm !== null && preview?.distanceKm !== undefined
-          ? ` · ${formatNumber(preview.distanceKm, 0, locale)} ${t.charges.savedSummaryDist}`
-          : ''
-      }`
+      `+${formatNumber(chargeToSave.kwhAdded, 2, locale)} ${t.charges.savedSummaryAdded}${summarySuffix}`
     );
     resetForm();
   };
@@ -596,6 +678,28 @@ export const ChargesView: React.FC<ChargesViewProps> = ({
             </div>
           </div>
 
+          {/* Skip Previous Interval (Reset Baseline) */}
+          {referencePreviousCharge && (
+            <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-3.5 dark:border-slate-800 dark:bg-slate-800/40">
+              <label className="flex cursor-pointer items-start gap-3">
+                <input
+                  type="checkbox"
+                  checked={skipPreviousInterval}
+                  onChange={(e) => setSkipPreviousInterval(e.target.checked)}
+                  className="mt-0.5 h-4 w-4 rounded border-slate-300 accent-[var(--accent-solid)]"
+                />
+                <div className="text-xs">
+                  <span className="font-semibold text-slate-900 dark:text-slate-100">
+                    {t.charges.skipIntervalLabel}
+                  </span>
+                  <p className="mt-0.5 text-slate-600 dark:text-slate-400">
+                    {t.charges.skipIntervalHint}
+                  </p>
+                </div>
+              </label>
+            </div>
+          )}
+
           {/* Live Calculation Preview Strip */}
           <div className="grid grid-cols-1 gap-3 rounded-lg border border-slate-200 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-800/50 sm:grid-cols-3">
             <div>
@@ -615,6 +719,8 @@ export const ChargesView: React.FC<ChargesViewProps> = ({
               <p className="mt-1 font-mono-tabular text-base font-semibold text-slate-900 dark:text-slate-100">
                 {!referencePreviousCharge
                   ? t.charges.firstRecordBase
+                  : skipPreviousInterval
+                  ? t.charges.previewSkippedBase
                   : preview?.kwhConsumed !== null && preview?.kwhConsumed !== undefined
                   ? `${formatNumber(preview.kwhConsumed, 2, locale)} kWh (${formatNumber(preview.pctConsumed, 1, locale)}%)`
                   : '—'}
@@ -625,7 +731,7 @@ export const ChargesView: React.FC<ChargesViewProps> = ({
                 {t.charges.previewDistance}
               </p>
               <p className="mt-1 font-mono-tabular text-base font-semibold text-slate-900 dark:text-slate-100">
-                {!referencePreviousCharge
+                {!referencePreviousCharge || skipPreviousInterval
                   ? '—'
                   : preview?.distanceKm !== null && preview?.distanceKm !== undefined
                   ? `${formatNumber(preview.distanceKm, 1, locale)} km`
@@ -782,6 +888,8 @@ export const ChargesView: React.FC<ChargesViewProps> = ({
                       <td className="py-3 px-3 text-right font-mono-tabular text-slate-700 dark:text-slate-300">
                         {c.kwhConsumedSinceLast !== null
                           ? `${formatNumber(c.kwhConsumedSinceLast, 2, locale)} kWh`
+                          : c.skipPreviousInterval
+                          ? t.charges.tableBaseReset
                           : t.common.base}
                       </td>
                       <td className="py-3 px-3 text-right font-mono-tabular text-slate-700 dark:text-slate-300">
@@ -837,6 +945,86 @@ export const ChargesView: React.FC<ChargesViewProps> = ({
           }
         }}
       />
+
+      {pendingAnomaly && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-[1px]"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="anomaly-dialog-title"
+        >
+          <div className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-6 shadow-xl dark:border-slate-800 dark:bg-slate-900">
+            <div className="flex items-start justify-between gap-4">
+              <div className="flex items-start gap-3">
+                <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-amber-50 text-amber-600 dark:bg-amber-950/60 dark:text-amber-400">
+                  <AlertTriangle className="h-5 w-5" />
+                </div>
+                <div>
+                  <h3
+                    id="anomaly-dialog-title"
+                    className="text-base font-semibold text-slate-900 dark:text-slate-100"
+                  >
+                    {t.charges.anomalyTitle}
+                  </h3>
+                  <p className="mt-1.5 text-sm leading-relaxed text-slate-600 dark:text-slate-400">
+                    {pendingAnomaly.anomaly.reason === 'battery_not_lower'
+                      ? `${t.charges.anomalyReasonBattery} ${formatNumber(pendingAnomaly.anomaly.distanceKm, 0, locale)} km (${pendingAnomaly.previousEndPercent}% → ${pendingAnomaly.charge.startPercent}%).`
+                      : `${t.charges.anomalyReasonLow} (${formatNumber(pendingAnomaly.anomaly.consumedKwh, 1, locale)} kWh / ${formatNumber(pendingAnomaly.anomaly.distanceKm, 0, locale)} km${
+                          pendingAnomaly.anomaly.impliedKwhPer100Km !== null
+                            ? ` ≈ ${formatNumber(pendingAnomaly.anomaly.impliedKwhPer100Km, 1, locale)} kWh/100km`
+                            : ''
+                        }).`}
+                  </p>
+                  <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
+                    {formatNumber(pendingAnomaly.previousOdometerKm, 0, locale)} km (
+                    {pendingAnomaly.previousEndPercent}%) →{' '}
+                    {formatNumber(pendingAnomaly.charge.odometerKm, 0, locale)} km (
+                    {pendingAnomaly.charge.startPercent}%)
+                  </p>
+                  <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-400">
+                    {t.charges.anomalyQuestion}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPendingAnomaly(null)}
+                aria-label={t.common.close}
+                className="rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600 dark:text-slate-500 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="mt-6 flex flex-wrap items-center justify-end gap-3">
+              <button
+                type="button"
+                onClick={() =>
+                  commitSaveCharge({
+                    ...pendingAnomaly.charge,
+                    skipPreviousInterval: false,
+                  })
+                }
+                className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 whitespace-nowrap shrink-0"
+              >
+                {t.charges.anomalyKeepBtn}
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  commitSaveCharge({
+                    ...pendingAnomaly.charge,
+                    skipPreviousInterval: true,
+                  })
+                }
+                className="rounded-lg bg-[var(--accent-solid)] px-4 py-2 text-sm font-medium text-[var(--accent-on-solid)] transition-colors hover:bg-[var(--accent-solid-hover)] whitespace-nowrap shrink-0"
+              >
+                {t.charges.anomalyIgnoreBtn}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

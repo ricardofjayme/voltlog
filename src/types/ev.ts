@@ -27,6 +27,7 @@ export interface ChargeLog {
   cost?: number | null;
   location?: string;
   notes?: string;
+  skipPreviousInterval?: boolean;
 }
 
 export type TripStatus = 'active' | 'completed';

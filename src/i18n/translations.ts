@@ -262,6 +262,16 @@ export interface Translations {
     savedSummaryAdded: string;
     savedSummaryConsumed: string;
     savedSummaryDist: string;
+    skipIntervalLabel: string;
+    skipIntervalHint: string;
+    previewSkippedBase: string;
+    tableBaseReset: string;
+    anomalyTitle: string;
+    anomalyReasonBattery: string;
+    anomalyReasonLow: string;
+    anomalyQuestion: string;
+    anomalyIgnoreBtn: string;
+    anomalyKeepBtn: string;
   };
   trips: {
     needVehicleTitle: string;
@@ -362,6 +372,7 @@ export interface Translations {
   backup: {
     localTitle: string;
     localDesc: string;
+    localDescNative: string;
     vehiclesCount: string;
     chargesCount: string;
     tripsCount: string;
@@ -372,6 +383,7 @@ export interface Translations {
     importJson: string;
     restoreTag: string;
     clearLocal: string;
+    clearLocalNative: string;
     driveTitle: string;
     driveDesc: string;
     driveOffline: string;
@@ -692,6 +704,20 @@ export const TRANSLATIONS: Record<AppLanguage, Translations> = {
       savedSummaryAdded: 'kWh adicionados',
       savedSummaryConsumed: 'kWh consumidos',
       savedSummaryDist: 'km percorridos',
+      skipIntervalLabel: 'Ignorar intervalo anterior (reiniciar base)',
+      skipIntervalHint:
+        'Marque se houve recargas sem registro desde o último lançamento. Esta recarga será salva, mas o trecho anterior não entra na média de consumo.',
+      previewSkippedBase: 'Base reiniciada (intervalo ignorado)',
+      tableBaseReset: 'Base (reiniciada)',
+      anomalyTitle: 'Intervalo incomum detectado',
+      anomalyReasonBattery:
+        'A bateria inicial está igual ou maior que o fim da carga anterior após rodar',
+      anomalyReasonLow:
+        'O consumo calculado neste intervalo ficou muito abaixo do normal',
+      anomalyQuestion:
+        'Você fez recargas sem registrar nesse período? Se sim, ignore o intervalo anterior para não distorcer sua média de consumo.',
+      anomalyIgnoreBtn: 'Ignorar intervalo anterior',
+      anomalyKeepBtn: 'Incluir mesmo assim',
     },
     trips: {
       needVehicleTitle: 'Cadastre um veículo primeiro',
@@ -804,6 +830,8 @@ export const TRANSLATIONS: Record<AppLanguage, Translations> = {
       localTitle: 'Exportar e importar localmente',
       localDesc:
         'Seus registros ficam armazenados apenas no navegador deste dispositivo. Exporte um arquivo JSON para guardar ou transferir seus dados offline para outro aparelho.',
+      localDescNative:
+        'Seus registros ficam salvos localmente neste aparelho. Exporte um arquivo JSON para guardar onde preferir (Arquivos, Drive, WhatsApp ou e-mail) ou transferir para outro celular.',
       vehiclesCount: 'Veículos',
       chargesCount: 'Recargas',
       tripsCount: 'Viagens',
@@ -814,6 +842,7 @@ export const TRANSLATIONS: Record<AppLanguage, Translations> = {
       importJson: 'Importar backup (.json)',
       restoreTag: 'Restaurar',
       clearLocal: 'Limpar todos os dados locais deste navegador',
+      clearLocalNative: 'Limpar todos os dados locais deste aparelho',
       driveTitle: 'Backup no Google Drive',
       driveDesc:
         'Salve e restaure uma cópia de segurança dos seus dados diretamente na sua conta do Google Drive quando estiver conectado à internet.',
@@ -1136,6 +1165,20 @@ export const TRANSLATIONS: Record<AppLanguage, Translations> = {
       savedSummaryAdded: 'kWh added',
       savedSummaryConsumed: 'kWh consumed',
       savedSummaryDist: 'km driven',
+      skipIntervalLabel: 'Ignore previous interval (reset baseline)',
+      skipIntervalHint:
+        'Check this if you had unlogged charges since the last record. This charge will be saved, but the previous gap will be excluded from consumption averages.',
+      previewSkippedBase: 'Baseline reset (interval ignored)',
+      tableBaseReset: 'Baseline (reset)',
+      anomalyTitle: 'Unusual interval detected',
+      anomalyReasonBattery:
+        'Starting battery % is equal to or higher than the previous charge after driving',
+      anomalyReasonLow:
+        'Calculated consumption for this interval is unusually low',
+      anomalyQuestion:
+        'Did you charge without logging during this period? If so, ignore the previous interval to keep your consumption averages accurate.',
+      anomalyIgnoreBtn: 'Ignore previous interval',
+      anomalyKeepBtn: 'Include anyway',
     },
     trips: {
       needVehicleTitle: 'Add a vehicle first',
@@ -1247,6 +1290,8 @@ export const TRANSLATIONS: Record<AppLanguage, Translations> = {
       localTitle: 'Local export & import',
       localDesc:
         'Your logs are stored strictly in this browser. Export a JSON file to keep a copy or transfer your offline data to another device.',
+      localDescNative:
+        'Your logs are stored locally on this device. Export a JSON file to save to Files, Drive, or transfer to another phone.',
       vehiclesCount: 'Vehicles',
       chargesCount: 'Charges',
       tripsCount: 'Trips',
@@ -1257,6 +1302,7 @@ export const TRANSLATIONS: Record<AppLanguage, Translations> = {
       importJson: 'Import backup (.json)',
       restoreTag: 'Restore',
       clearLocal: 'Clear all local browser data',
+      clearLocalNative: 'Clear all local device data',
       driveTitle: 'Google Drive Backup',
       driveDesc:
         'Save and restore a backup copy of your data directly in your Google Drive account when connected to the internet.',
@@ -1580,6 +1626,20 @@ export const TRANSLATIONS: Record<AppLanguage, Translations> = {
       savedSummaryAdded: 'kWh añadidos',
       savedSummaryConsumed: 'kWh consumidos',
       savedSummaryDist: 'km recorridos',
+      skipIntervalLabel: 'Ignorar intervalo anterior (reiniciar base)',
+      skipIntervalHint:
+        'Márcalo si hiciste cargas sin registrar desde el último registro. Esta carga se guardará, pero el tramo anterior no afectará el promedio de consumo.',
+      previewSkippedBase: 'Base reiniciada (intervalo ignorado)',
+      tableBaseReset: 'Base (reiniciada)',
+      anomalyTitle: 'Intervalo inusual detectado',
+      anomalyReasonBattery:
+        'La batería inicial es igual o mayor que la carga anterior tras recorrer',
+      anomalyReasonLow:
+        'El consumo calculado para este intervalo es demasiado bajo',
+      anomalyQuestion:
+        '¿Cargaste sin registrar en ese período? Si es así, ignora el intervalo anterior para no distorsionar tu promedio.',
+      anomalyIgnoreBtn: 'Ignorar intervalo anterior',
+      anomalyKeepBtn: 'Incluir de todos modos',
     },
     trips: {
       needVehicleTitle: 'Registra un vehículo primero',
@@ -1692,6 +1752,8 @@ export const TRANSLATIONS: Record<AppLanguage, Translations> = {
       localTitle: 'Exportar e importar localmente',
       localDesc:
         'Tus registros se guardan solo en el navegador de este dispositivo. Exporta un archivo JSON para conservar o transferir tus datos sin conexión.',
+      localDescNative:
+        'Tus registros se guardan localmente en este dispositivo. Exporta un archivo JSON para guardarlo o transferirlo a otro teléfono.',
       vehiclesCount: 'Vehículos',
       chargesCount: 'Cargas',
       tripsCount: 'Viajes',
@@ -1702,6 +1764,7 @@ export const TRANSLATIONS: Record<AppLanguage, Translations> = {
       importJson: 'Importar respaldo (.json)',
       restoreTag: 'Restaurar',
       clearLocal: 'Borrar todos los datos locales del navegador',
+      clearLocalNative: 'Borrar todos los datos locales de este dispositivo',
       driveTitle: 'Respaldo en Google Drive',
       driveDesc:
         'Guarda y restaura una copia de seguridad de tus datos directamente en tu cuenta de Google Drive cuando tengas conexión.',

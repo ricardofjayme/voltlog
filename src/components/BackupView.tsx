@@ -10,6 +10,7 @@ import {
   Trash2,
   Upload,
 } from 'lucide-react';
+import { usePro } from '../context/ProContext';
 import { useSettings } from '../context/SettingsContext';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import {
@@ -52,6 +53,7 @@ export const BackupView: React.FC<BackupViewProps> = ({
   onResetAllData,
 }) => {
   const { settings, t, locale } = useSettings();
+  const { isNativeAndroid } = usePro();
   const isCompact = settings.density === 'compact';
   const sectionPad = isCompact ? 'p-4 sm:p-5' : 'p-4 sm:p-6';
 
@@ -71,6 +73,7 @@ export const BackupView: React.FC<BackupViewProps> = ({
   const [pendingAction, setPendingAction] = useState<PendingAction | null>(null);
 
   useEffect(() => {
+    if (isNativeAndroid) return;
     const unsubscribe = initDriveAuth(
       (user, token) => {
         setDriveUser(user);
@@ -82,7 +85,7 @@ export const BackupView: React.FC<BackupViewProps> = ({
       }
     );
     return () => unsubscribe();
-  }, []);
+  }, [isNativeAndroid]);
 
   const refreshDriveFiles = async (tokenToUse: string) => {
     setIsDriveBusy(true);
@@ -105,10 +108,44 @@ export const BackupView: React.FC<BackupViewProps> = ({
   };
 
   useEffect(() => {
-    if (driveToken && isOnline) {
+    if (!isNativeAndroid && driveToken && isOnline) {
       refreshDriveFiles(driveToken);
     }
-  }, [driveToken, isOnline]);
+  }, [isNativeAndroid, driveToken, isOnline]);
+
+  const handleExportJson = async () => {
+    setErrorMessage(null);
+    setStatusMessage(null);
+    try {
+      const ok = await exportBackupJson(appData);
+      if (ok) {
+        setStatusMessage(t.backup.jsonGenerated);
+      }
+    } catch (err) {
+      setErrorMessage(
+        err instanceof Error ? err.message : 'Failed to export JSON backup.'
+      );
+    }
+  };
+
+  const handleExportCsv = async () => {
+    setErrorMessage(null);
+    setStatusMessage(null);
+    try {
+      const ok = await exportChargesCsv(
+        appData.charges,
+        appData.vehicles,
+        appData.trips
+      );
+      if (ok) {
+        setStatusMessage(t.backup.csvGenerated);
+      }
+    } catch (err) {
+      setErrorMessage(
+        err instanceof Error ? err.message : 'Failed to export CSV.'
+      );
+    }
+  };
 
   const handleGoogleSignIn = async () => {
     setIsAuthBusy(true);
@@ -320,7 +357,13 @@ export const BackupView: React.FC<BackupViewProps> = ({
         </div>
       )}
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+      <div
+        className={
+          isNativeAndroid
+            ? 'mx-auto max-w-2xl'
+            : 'grid grid-cols-1 gap-6 lg:grid-cols-2'
+        }
+      >
         {/* Local Export / Import */}
         <section
           className={`min-w-0 rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 ${sectionPad}`}
@@ -329,7 +372,7 @@ export const BackupView: React.FC<BackupViewProps> = ({
             {t.backup.localTitle}
           </h2>
           <p className="mt-1 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
-            {t.backup.localDesc}
+            {isNativeAndroid ? t.backup.localDescNative : t.backup.localDesc}
           </p>
 
           <div className="mt-5 grid grid-cols-3 gap-3 rounded-lg border border-slate-200 bg-slate-50/70 p-4 text-center dark:border-slate-800 dark:bg-slate-800/50">
@@ -362,10 +405,7 @@ export const BackupView: React.FC<BackupViewProps> = ({
           <div className="mt-5 space-y-3">
             <button
               type="button"
-              onClick={() => {
-                exportBackupJson(appData);
-                setStatusMessage(t.backup.jsonGenerated);
-              }}
+              onClick={() => void handleExportJson()}
               className="flex w-full items-center justify-between rounded-lg border border-slate-200 bg-white px-4 py-3 text-left text-sm font-medium text-slate-800 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
             >
               <span className="flex items-center gap-2.5">
@@ -379,14 +419,7 @@ export const BackupView: React.FC<BackupViewProps> = ({
 
             <button
               type="button"
-              onClick={() => {
-                exportChargesCsv(
-                  appData.charges,
-                  appData.vehicles,
-                  appData.trips
-                );
-                setStatusMessage(t.backup.csvGenerated);
-              }}
+              onClick={() => void handleExportCsv()}
               disabled={appData.charges.length === 0}
               className="flex w-full items-center justify-between rounded-lg border border-slate-200 bg-white px-4 py-3 text-left text-sm font-medium text-slate-800 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
             >
@@ -403,7 +436,7 @@ export const BackupView: React.FC<BackupViewProps> = ({
               <input
                 ref={fileInputRef}
                 type="file"
-                accept=".json,application/json"
+                accept=".json,application/json,text/plain,*/*"
                 onChange={handleLocalFileSelected}
                 className="hidden"
               />
@@ -430,12 +463,13 @@ export const BackupView: React.FC<BackupViewProps> = ({
               className="inline-flex items-center gap-1.5 text-xs font-medium text-red-600 hover:text-red-700 dark:text-red-400 dark:hover:text-red-300"
             >
               <Trash2 className="h-3.5 w-3.5" />
-              {t.backup.clearLocal}
+              {isNativeAndroid ? t.backup.clearLocalNative : t.backup.clearLocal}
             </button>
           </div>
         </section>
 
-        {/* Google Drive Backup */}
+        {/* Google Drive Backup (Web / PWA only for now) */}
+        {!isNativeAndroid && (
         <section
           className={`min-w-0 rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 ${sectionPad}`}
         >
@@ -614,6 +648,7 @@ export const BackupView: React.FC<BackupViewProps> = ({
             </div>
           )}
         </section>
+        )}
       </div>
 
       <ConfirmDialog

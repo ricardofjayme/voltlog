@@ -95,6 +95,7 @@ const voltlogProguardRules = `
 ${voltlogProguardMarker}
 -keepattributes Signature,*Annotation*,AnnotationDefault,EnclosingMethod,InnerClasses
 -keep class com.getcapacitor.** { *; }
+-keep class com.capacitorjs.plugins.** { *; }
 -keep @com.getcapacitor.annotation.CapacitorPlugin public class * { *; }
 -keep public class * extends com.getcapacitor.Plugin { *; }
 -keep @interface com.getcapacitor.annotation.** { *; }

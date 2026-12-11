@@ -1,3 +1,6 @@
+import { Capacitor } from '@capacitor/core';
+import { Directory, Encoding, Filesystem } from '@capacitor/filesystem';
+import { Share } from '@capacitor/share';
 import { AppData, ChargeLog, Trip, Vehicle } from '../types/ev';
 import { CHARGE_TYPE_LABELS, recalculateVehicleCharges } from './calculations';
 
@@ -97,7 +100,38 @@ export function parseAndValidateBackup(rawText: string): AppData {
   };
 }
 
-export function downloadFile(filename: string, content: string, mimeType: string): void {
+export async function downloadFile(
+  filename: string,
+  content: string,
+  mimeType: string
+): Promise<boolean> {
+  if (
+    typeof window !== 'undefined' &&
+    Capacitor.isNativePlatform() &&
+    Capacitor.getPlatform() === 'android'
+  ) {
+    const written = await Filesystem.writeFile({
+      path: filename,
+      data: content,
+      directory: Directory.Cache,
+      encoding: Encoding.UTF8,
+    });
+    try {
+      await Share.share({
+        title: filename,
+        url: written.uri,
+        dialogTitle: filename,
+      });
+      return true;
+    } catch (err) {
+      const msg = err instanceof Error ? err.message.toLowerCase() : '';
+      if (msg.includes('cancel')) {
+        return false;
+      }
+      throw err;
+    }
+  }
+
   const blob = new Blob([content], { type: mimeType });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
@@ -107,22 +141,23 @@ export function downloadFile(filename: string, content: string, mimeType: string
   link.click();
   document.body.removeChild(link);
   URL.revokeObjectURL(url);
+  return true;
 }
 
-export function exportBackupJson(data: AppData): void {
+export async function exportBackupJson(data: AppData): Promise<boolean> {
   const dateStamp = new Date().toISOString().slice(0, 10);
-  downloadFile(
+  return downloadFile(
     `voltlog-backup-${dateStamp}.json`,
     JSON.stringify(data, null, 2),
     'application/json;charset=utf-8'
   );
 }
 
-export function exportChargesCsv(
+export async function exportChargesCsv(
   charges: ChargeLog[],
   vehicles: Vehicle[],
   trips: Trip[]
-): void {
+): Promise<boolean> {
   const vehicleMap = new Map(vehicles.map((v) => [v.id, v]));
   const tripMap = new Map(trips.map((t) => [t.id, t]));
 
@@ -174,7 +209,11 @@ export function exportChargesCsv(
 
   const csvContent = '\uFEFF' + [headers.join(','), ...rows].join('\n');
   const dateStamp = new Date().toISOString().slice(0, 10);
-  downloadFile(`voltlog-recargas-${dateStamp}.csv`, csvContent, 'text/csv;charset=utf-8');
+  return downloadFile(
+    `voltlog-recargas-${dateStamp}.csv`,
+    csvContent,
+    'text/csv;charset=utf-8'
+  );
 }
 
 export function createSampleDemoData(): AppData {

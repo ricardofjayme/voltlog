@@ -102,7 +102,7 @@ export function recalculateVehicleCharges(
     const addedPercent = Math.max(0, charge.endPercent - charge.startPercent);
     const kwhAdded = roundTo((addedPercent / 100) * vehicle.batteryCapacityKwh, 2);
 
-    if (index === 0) {
+    if (index === 0 || charge.skipPreviousInterval) {
       return {
         ...charge,
         kwhAdded,
@@ -134,6 +134,119 @@ export function recalculateVehicleCharges(
   });
 
   return [...otherCharges, ...updatedVehicleCharges];
+}
+
+export interface ChargeIntervalAnomaly {
+  reason: 'battery_not_lower' | 'low_consumption';
+  distanceKm: number;
+  consumedKwh: number;
+  impliedKwhPer100Km: number | null;
+}
+
+export function detectAnomalousChargeInterval(params: {
+  previousCharge: ChargeLog | null;
+  newOdometerKm: number;
+  newStartPercent: number;
+  vehicle: Vehicle;
+  existingCharges: ChargeLog[];
+  completedTrips: Trip[];
+  excludeChargeId?: string | null;
+}): ChargeIntervalAnomaly | null {
+  const {
+    previousCharge,
+    newOdometerKm,
+    newStartPercent,
+    vehicle,
+    existingCharges,
+    completedTrips,
+    excludeChargeId,
+  } = params;
+
+  if (!previousCharge || vehicle.batteryCapacityKwh <= 0) {
+    return null;
+  }
+
+  const distanceKm = roundTo(newOdometerKm - previousCharge.odometerKm, 1);
+  if (distanceKm < 10) {
+    return null;
+  }
+
+  const consumedPct = previousCharge.endPercent - newStartPercent;
+  const consumedKwh = roundTo(
+    (Math.max(0, consumedPct) / 100) * vehicle.batteryCapacityKwh,
+    2
+  );
+
+  // Case 1: Battery stayed the same or went up after driving >= 10 km
+  if (newStartPercent >= previousCharge.endPercent) {
+    return {
+      reason: 'battery_not_lower',
+      distanceKm,
+      consumedKwh: 0,
+      impliedKwhPer100Km: 0,
+    };
+  }
+
+  const impliedKwhPer100Km = roundTo((consumedKwh / distanceKm) * 100, 1);
+
+  // Compute historical baseline (kWh/km) excluding the edited charge and skipped intervals
+  let histConsumed = 0;
+  let histDistance = 0;
+  for (const c of existingCharges) {
+    if (excludeChargeId && c.id === excludeChargeId) continue;
+    if (
+      !c.skipPreviousInterval &&
+      c.distanceSinceLastKm !== null &&
+      c.distanceSinceLastKm > 0 &&
+      c.kwhConsumedSinceLast !== null &&
+      c.kwhConsumedSinceLast > 0
+    ) {
+      histConsumed += c.kwhConsumedSinceLast;
+      histDistance += c.distanceSinceLastKm;
+    }
+  }
+
+  if (histDistance <= 0) {
+    for (const t of completedTrips) {
+      if (t.status !== 'completed') continue;
+      const m = computeTripMetrics(t, vehicle, existingCharges);
+      if (
+        m.distanceKm !== null &&
+        m.distanceKm > 0 &&
+        m.totalConsumedKwh !== null &&
+        m.totalConsumedKwh > 0
+      ) {
+        histConsumed += m.totalConsumedKwh;
+        histDistance += m.distanceKm;
+      }
+    }
+  }
+
+  // Case 2a: Physically implausible ultra-low consumption over >= 30 km (< 7.5 kWh/100km ≈ > 13.3 km/kWh)
+  if (distanceKm >= 30 && impliedKwhPer100Km < 7.5) {
+    return {
+      reason: 'low_consumption',
+      distanceKm,
+      consumedKwh,
+      impliedKwhPer100Km,
+    };
+  }
+
+  // Case 2b: Much lower consumption than vehicle's own historical average (< 48% of expected over >= 60 km)
+  if (histDistance >= 40 && histConsumed > 0 && distanceKm >= 60) {
+    const baselineKwhPerKm = histConsumed / histDistance;
+    const expectedKwh = distanceKm * baselineKwhPerKm;
+    if (consumedKwh < expectedKwh * 0.48) {
+      return {
+        reason: 'low_consumption',
+        distanceKm,
+        consumedKwh,
+        impliedKwhPer100Km,
+      };
+    }
+  }
+
+  return null;
 }
 
 export function computeTripMetrics(
