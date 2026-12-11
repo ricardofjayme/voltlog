@@ -47,12 +47,28 @@ export interface Trip {
   notes?: string;
 }
 
+export interface ActiveChargeSession {
+  id: string;
+  vehicleId: string;
+  startedAt: string;
+  customTimestamp?: string;
+  odometerKm: number;
+  startPercent: number;
+  tripId?: string | null;
+  chargeType?: ChargeType;
+  cost?: number | null;
+  location?: string;
+  notes?: string;
+  skipPreviousInterval?: boolean;
+}
+
 export interface AppData {
   version: number;
   vehicles: Vehicle[];
   activeVehicleId: string | null;
   charges: ChargeLog[];
   trips: Trip[];
+  activeCharges?: ActiveChargeSession[];
   updatedAt: string;
 }
 

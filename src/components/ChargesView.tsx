@@ -2,14 +2,25 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   BatteryCharging,
+  ChevronDown,
+  ChevronUp,
+  Flag,
   Pencil,
+  Play,
   Plus,
   Search,
   Trash2,
   X,
+  Zap,
 } from 'lucide-react';
 import { useSettings } from '../context/SettingsContext';
-import { ChargeLog, ChargeType, Trip, Vehicle } from '../types/ev';
+import {
+  ActiveChargeSession,
+  ChargeLog,
+  ChargeType,
+  Trip,
+  Vehicle,
+} from '../types/ev';
 import {
   ChargeIntervalAnomaly,
   detectAnomalousChargeInterval,
@@ -25,6 +36,12 @@ interface ChargesViewProps {
   activeVehicle: Vehicle | undefined;
   charges: ChargeLog[];
   trips: Trip[];
+  activeChargeSession: ActiveChargeSession | null;
+  openFinishModalRequest?: boolean;
+  onConsumeOpenFinishRequest?: () => void;
+  onStartChargeSession: (session: ActiveChargeSession) => void;
+  onFinishChargeSession: (sessionId: string, finalCharge: ChargeLog) => void;
+  onCancelChargeSession: (sessionId: string) => void;
   onSaveCharge: (charge: ChargeLog) => void;
   onDeleteCharge: (chargeId: string) => void;
   onGoToVehicle: () => void;
@@ -42,6 +59,12 @@ export const ChargesView: React.FC<ChargesViewProps> = ({
   activeVehicle,
   charges,
   trips,
+  activeChargeSession,
+  openFinishModalRequest = false,
+  onConsumeOpenFinishRequest,
+  onStartChargeSession,
+  onFinishChargeSession,
+  onCancelChargeSession,
   onSaveCharge,
   onDeleteCharge,
   onGoToVehicle,
@@ -79,10 +102,13 @@ export const ChargesView: React.FC<ChargesViewProps> = ({
       : null;
 
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [directCompleteMode, setDirectCompleteMode] = useState(false);
+  const [showMoreOptions, setShowMoreOptions] = useState(false);
+
   const [startPercent, setStartPercent] = useState('');
   const [endPercent, setEndPercent] = useState('');
   const [odometerKm, setOdometerKm] = useState('');
-  const [timestamp, setTimestamp] = useState(() => toLocalDateTimeInput());
+  const [timestamp, setTimestamp] = useState('');
   const [linkActiveTrip, setLinkActiveTrip] = useState(Boolean(activeTrip));
   const [selectedTripId, setSelectedTripId] = useState<string>('');
   const [chargeType, setChargeType] = useState<ChargeType>('wallbox');
@@ -90,8 +116,23 @@ export const ChargesView: React.FC<ChargesViewProps> = ({
   const [location, setLocation] = useState('');
   const [notes, setNotes] = useState('');
   const [skipPreviousInterval, setSkipPreviousInterval] = useState(false);
+
+  // Finish Active Charge Modal state
+  const [finishModalOpen, setFinishModalOpen] = useState(false);
+  const [finishEndPercent, setFinishEndPercent] = useState('');
+  const [finishShowMoreOptions, setFinishShowMoreOptions] = useState(false);
+  const [finishChargeType, setFinishChargeType] = useState<ChargeType>('wallbox');
+  const [finishCost, setFinishCost] = useState('');
+  const [finishLocation, setFinishLocation] = useState('');
+  const [finishNotes, setFinishNotes] = useState('');
+  const [finishTripId, setFinishTripId] = useState('');
+  const [finishSkipInterval, setFinishSkipInterval] = useState(false);
+  const [finishError, setFinishError] = useState<string | null>(null);
+  const [cancelSessionConfirmOpen, setCancelSessionConfirmOpen] = useState(false);
+
   const [pendingAnomaly, setPendingAnomaly] = useState<{
     charge: ChargeLog;
+    finishSessionId?: string;
     anomaly: ChargeIntervalAnomaly;
     previousOdometerKm: number;
     previousEndPercent: number;
@@ -103,7 +144,7 @@ export const ChargesView: React.FC<ChargesViewProps> = ({
   const [typeFilter, setTypeFilter] = useState<ChargeType | 'all'>('all');
   const [deleteTarget, setDeleteTarget] = useState<ChargeLog | null>(null);
 
-  React.useEffect(() => {
+  useEffect(() => {
     if (!editingId) {
       setLinkActiveTrip(Boolean(activeTrip));
       setSelectedTripId(activeTrip ? activeTrip.id : '');
@@ -111,15 +152,45 @@ export const ChargesView: React.FC<ChargesViewProps> = ({
   }, [activeTrip, editingId]);
 
   useEffect(() => {
-    if (!pendingAnomaly) return;
+    if (!pendingAnomaly && !finishModalOpen) return;
     const handleKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        setPendingAnomaly(null);
+        if (pendingAnomaly) {
+          setPendingAnomaly(null);
+        } else if (finishModalOpen) {
+          setFinishModalOpen(false);
+        }
       }
     };
     window.addEventListener('keydown', handleKey);
     return () => window.removeEventListener('keydown', handleKey);
-  }, [pendingAnomaly]);
+  }, [pendingAnomaly, finishModalOpen]);
+
+  const openFinishModal = () => {
+    if (!activeChargeSession) return;
+    setFinishEndPercent('');
+    setFinishShowMoreOptions(false);
+    setFinishChargeType(activeChargeSession.chargeType || 'wallbox');
+    setFinishCost(
+      activeChargeSession.cost !== null && activeChargeSession.cost !== undefined
+        ? String(activeChargeSession.cost)
+        : ''
+    );
+    setFinishLocation(activeChargeSession.location || '');
+    setFinishNotes(activeChargeSession.notes || '');
+    setFinishTripId(activeChargeSession.tripId || '');
+    setFinishSkipInterval(Boolean(activeChargeSession.skipPreviousInterval));
+    setFinishError(null);
+    setFinishModalOpen(true);
+  };
+
+  useEffect(() => {
+    if (openFinishModalRequest && activeChargeSession) {
+      openFinishModal();
+      onConsumeOpenFinishRequest?.();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openFinishModalRequest, activeChargeSession?.id]);
 
   const referencePreviousCharge = useMemo(() => {
     if (!activeVehicle) return null;
@@ -192,6 +263,75 @@ export const ChargesView: React.FC<ChargesViewProps> = ({
     skipPreviousInterval,
   ]);
 
+  const finishPreview = useMemo(() => {
+    if (!activeVehicle || !activeChargeSession) return null;
+    const endPct = Number(finishEndPercent.replace(',', '.'));
+    const validEnd =
+      finishEndPercent !== '' &&
+      !Number.isNaN(endPct) &&
+      endPct >= activeChargeSession.startPercent &&
+      endPct <= 100;
+    const kwhAdded = validEnd
+      ? roundTo(
+          ((endPct - activeChargeSession.startPercent) / 100) *
+            activeVehicle.batteryCapacityKwh,
+          2
+        )
+      : null;
+
+    let kwhConsumed: number | null = null;
+    let distanceKm: number | null = null;
+    if (referencePreviousCharge && !finishSkipInterval) {
+      const diffPct = Math.max(
+        0,
+        referencePreviousCharge.endPercent - activeChargeSession.startPercent
+      );
+      kwhConsumed = roundTo(
+        (diffPct / 100) * activeVehicle.batteryCapacityKwh,
+        2
+      );
+      const dist =
+        activeChargeSession.odometerKm - referencePreviousCharge.odometerKm;
+      distanceKm = dist >= 0 ? roundTo(dist, 1) : null;
+    }
+
+    return {
+      kwhAdded,
+      kwhConsumed,
+      distanceKm,
+    };
+  }, [
+    activeVehicle,
+    activeChargeSession,
+    finishEndPercent,
+    referencePreviousCharge,
+    finishSkipInterval,
+  ]);
+
+  const tripNameMap = useMemo(
+    () => new Map(vehicleTrips.map((tr) => [tr.id, tr.title])),
+    [vehicleTrips]
+  );
+
+  const filteredHistory = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return [...vehicleCharges]
+      .reverse()
+      .filter((c) => {
+        if (typeFilter !== 'all' && (c.chargeType || 'other') !== typeFilter) {
+          return false;
+        }
+        if (!q) return true;
+        const tripTitle = c.tripId ? tripNameMap.get(c.tripId) || '' : '';
+        return (
+          (c.location || '').toLowerCase().includes(q) ||
+          (c.notes || '').toLowerCase().includes(q) ||
+          tripTitle.toLowerCase().includes(q) ||
+          String(c.odometerKm).includes(q)
+        );
+      });
+  }, [vehicleCharges, typeFilter, searchQuery, tripNameMap]);
+
   if (!activeVehicle) {
     return (
       <section className="rounded-xl border border-slate-200 bg-white p-8 text-center dark:border-slate-800 dark:bg-slate-900">
@@ -215,10 +355,12 @@ export const ChargesView: React.FC<ChargesViewProps> = ({
 
   const resetForm = () => {
     setEditingId(null);
+    setDirectCompleteMode(false);
+    setShowMoreOptions(false);
     setStartPercent('');
     setEndPercent('');
     setOdometerKm('');
-    setTimestamp(toLocalDateTimeInput());
+    setTimestamp('');
     setLinkActiveTrip(Boolean(activeTrip));
     setSelectedTripId(activeTrip ? activeTrip.id : '');
     setChargeType('wallbox');
@@ -232,6 +374,7 @@ export const ChargesView: React.FC<ChargesViewProps> = ({
 
   const handleEdit = (c: ChargeLog) => {
     setEditingId(c.id);
+    setDirectCompleteMode(true);
     setStartPercent(String(c.startPercent));
     setEndPercent(String(c.endPercent));
     setOdometerKm(String(c.odometerKm));
@@ -243,6 +386,15 @@ export const ChargesView: React.FC<ChargesViewProps> = ({
     setLocation(c.location || '');
     setNotes(c.notes || '');
     setSkipPreviousInterval(Boolean(c.skipPreviousInterval));
+    setShowMoreOptions(
+      Boolean(
+        c.location ||
+          c.notes ||
+          (c.cost !== null && c.cost !== undefined) ||
+          c.skipPreviousInterval ||
+          c.chargeType !== 'wallbox'
+      )
+    );
     setPendingAnomaly(null);
     setFormError(null);
     setSavedBanner(null);
@@ -261,25 +413,72 @@ export const ChargesView: React.FC<ChargesViewProps> = ({
     }
   };
 
+  const handleEstimateFinishCost = () => {
+    if (
+      finishPreview?.kwhAdded !== null &&
+      finishPreview?.kwhAdded !== undefined &&
+      activeVehicle.energyRatePerKwh !== undefined
+    ) {
+      setFinishCost(
+        String(
+          roundTo(finishPreview.kwhAdded * activeVehicle.energyRatePerKwh, 2)
+        )
+      );
+    }
+  };
+
+  const commitSaveCharge = (
+    chargeToSave: ChargeLog,
+    finishSessionId?: string
+  ) => {
+    if (finishSessionId) {
+      onFinishChargeSession(finishSessionId, chargeToSave);
+    } else {
+      onSaveCharge(chargeToSave);
+    }
+
+    let summarySuffix = '';
+    if (chargeToSave.skipPreviousInterval) {
+      summarySuffix = ` · ${t.charges.tableBaseReset}`;
+    } else if (referencePreviousCharge) {
+      const dist = roundTo(
+        Math.max(0, chargeToSave.odometerKm - referencePreviousCharge.odometerKm),
+        1
+      );
+      const consumedPct = Math.max(
+        0,
+        referencePreviousCharge.endPercent - chargeToSave.startPercent
+      );
+      const consumedKwh = roundTo(
+        (consumedPct / 100) * activeVehicle.batteryCapacityKwh,
+        2
+      );
+      summarySuffix = ` · ${formatNumber(consumedKwh, 2, locale)} ${t.charges.savedSummaryConsumed} · ${formatNumber(dist, 0, locale)} ${t.charges.savedSummaryDist}`;
+    }
+
+    setSavedBanner(
+      `+${formatNumber(chargeToSave.kwhAdded, 2, locale)} ${t.charges.savedSummaryAdded}${summarySuffix}`
+    );
+    setFinishModalOpen(false);
+    resetForm();
+  };
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setFormError(null);
     setSavedBanner(null);
 
+    // Block starting a second active session for the same vehicle
+    if (!editingId && !directCompleteMode && activeChargeSession) {
+      setFormError(t.charges.activeBlockHint);
+      return;
+    }
+
     const s = Number(startPercent.replace(',', '.'));
-    const end = Number(endPercent.replace(',', '.'));
     const odo = Number(odometerKm.replace(',', '.'));
 
     if (startPercent === '' || Number.isNaN(s) || s < 0 || s > 100) {
       setFormError(t.charges.errStartPct);
-      return;
-    }
-    if (endPercent === '' || Number.isNaN(end) || end < 0 || end > 100) {
-      setFormError(t.charges.errEndPct);
-      return;
-    }
-    if (end < s) {
-      setFormError(t.charges.errEndLessStart);
       return;
     }
     if (odometerKm === '' || Number.isNaN(odo) || odo < 0) {
@@ -311,6 +510,42 @@ export const ChargesView: React.FC<ChargesViewProps> = ({
         ? selectedTripId
         : null
       : selectedTripId || null;
+
+    // 2-step flow: start temporary charge session
+    if (!editingId && !directCompleteMode) {
+      const nowIso = new Date().toISOString();
+      const session: ActiveChargeSession = {
+        id: `chg-active-${Date.now()}`,
+        vehicleId: activeVehicle.id,
+        startedAt: timestamp ? new Date(timestamp).toISOString() : nowIso,
+        customTimestamp: timestamp ? new Date(timestamp).toISOString() : undefined,
+        odometerKm: odo,
+        startPercent: s,
+        tripId: effectiveTripId,
+        chargeType,
+        cost: parsedCost,
+        location: location.trim() || undefined,
+        notes: notes.trim() || undefined,
+        skipPreviousInterval: referencePreviousCharge
+          ? skipPreviousInterval
+          : false,
+      };
+      onStartChargeSession(session);
+      resetForm();
+      setSavedBanner(t.charges.sessionStartedBanner);
+      return;
+    }
+
+    // Complete charge flow (editing or direct complete)
+    const end = Number(endPercent.replace(',', '.'));
+    if (endPercent === '' || Number.isNaN(end) || end < 0 || end > 100) {
+      setFormError(t.charges.errEndPct);
+      return;
+    }
+    if (end < s) {
+      setFormError(t.charges.errEndLessStart);
+      return;
+    }
 
     const kwhAdded = roundTo(
       ((end - s) / 100) * activeVehicle.batteryCapacityKwh,
@@ -363,415 +598,629 @@ export const ChargesView: React.FC<ChargesViewProps> = ({
     commitSaveCharge(newCharge);
   };
 
-  const commitSaveCharge = (chargeToSave: ChargeLog) => {
-    onSaveCharge(chargeToSave);
+  const handleFinishSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activeChargeSession) return;
+    setFinishError(null);
 
-    let summarySuffix = '';
-    if (chargeToSave.skipPreviousInterval) {
-      summarySuffix = ` · ${t.charges.tableBaseReset}`;
-    } else if (referencePreviousCharge) {
-      const dist = roundTo(
-        Math.max(0, chargeToSave.odometerKm - referencePreviousCharge.odometerKm),
-        1
-      );
-      const consumedPct = Math.max(
-        0,
-        referencePreviousCharge.endPercent - chargeToSave.startPercent
-      );
-      const consumedKwh = roundTo(
-        (consumedPct / 100) * activeVehicle.batteryCapacityKwh,
-        2
-      );
-      summarySuffix = ` · ${formatNumber(consumedKwh, 2, locale)} ${t.charges.savedSummaryConsumed} · ${formatNumber(dist, 0, locale)} ${t.charges.savedSummaryDist}`;
+    const end = Number(finishEndPercent.replace(',', '.'));
+    if (finishEndPercent === '' || Number.isNaN(end) || end < 0 || end > 100) {
+      setFinishError(t.charges.errEndPct);
+      return;
+    }
+    if (end < activeChargeSession.startPercent) {
+      setFinishError(t.charges.errEndLessStart);
+      return;
     }
 
-    setSavedBanner(
-      `+${formatNumber(chargeToSave.kwhAdded, 2, locale)} ${t.charges.savedSummaryAdded}${summarySuffix}`
+    const parsedCost =
+      finishChargeType === 'free'
+        ? 0
+        : finishCost.trim()
+        ? Number(finishCost.replace(',', '.'))
+        : null;
+    if (parsedCost !== null && (Number.isNaN(parsedCost) || parsedCost < 0)) {
+      setFinishError(t.charges.errCost);
+      return;
+    }
+
+    const kwhAdded = roundTo(
+      ((end - activeChargeSession.startPercent) / 100) *
+        activeVehicle.batteryCapacityKwh,
+      2
     );
-    resetForm();
-  };
 
-  const tripNameMap = useMemo(
-    () => new Map(vehicleTrips.map((tr) => [tr.id, tr.title])),
-    [vehicleTrips]
-  );
+    const finalCharge: ChargeLog = {
+      id: `chg-${Date.now()}`,
+      vehicleId: activeVehicle.id,
+      timestamp:
+        activeChargeSession.customTimestamp || new Date().toISOString(),
+      odometerKm: activeChargeSession.odometerKm,
+      startPercent: activeChargeSession.startPercent,
+      endPercent: end,
+      kwhAdded,
+      kwhConsumedSinceLast: null,
+      distanceSinceLastKm: null,
+      consumedPercentSinceLast: null,
+      tripId: finishTripId || null,
+      chargeType: finishChargeType,
+      cost: parsedCost,
+      location: finishLocation.trim() || undefined,
+      notes: finishNotes.trim() || undefined,
+      skipPreviousInterval: referencePreviousCharge
+        ? finishSkipInterval
+        : false,
+    };
 
-  const filteredHistory = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    return [...vehicleCharges]
-      .reverse()
-      .filter((c) => {
-        if (typeFilter !== 'all' && (c.chargeType || 'other') !== typeFilter) {
-          return false;
-        }
-        if (!q) return true;
-        const tripTitle = c.tripId ? tripNameMap.get(c.tripId) || '' : '';
-        return (
-          (c.location || '').toLowerCase().includes(q) ||
-          (c.notes || '').toLowerCase().includes(q) ||
-          tripTitle.toLowerCase().includes(q) ||
-          String(c.odometerKm).includes(q)
-        );
+    if (referencePreviousCharge && !finishSkipInterval) {
+      const anomaly = detectAnomalousChargeInterval({
+        previousCharge: referencePreviousCharge,
+        newOdometerKm: activeChargeSession.odometerKm,
+        newStartPercent: activeChargeSession.startPercent,
+        vehicle: activeVehicle,
+        existingCharges: vehicleCharges,
+        completedTrips: vehicleTrips.filter((tr) => tr.status === 'completed'),
       });
-  }, [vehicleCharges, typeFilter, searchQuery, tripNameMap]);
+
+      if (anomaly) {
+        setFinishModalOpen(false);
+        setPendingAnomaly({
+          charge: finalCharge,
+          finishSessionId: activeChargeSession.id,
+          anomaly,
+          previousOdometerKm: referencePreviousCharge.odometerKm,
+          previousEndPercent: referencePreviousCharge.endPercent,
+        });
+        return;
+      }
+    }
+
+    commitSaveCharge(finalCharge, activeChargeSession.id);
+  };
 
   const inputClass =
     'mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[var(--accent-solid)] focus:outline-none focus:ring-2 focus:ring-[var(--accent-solid)]/20 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500';
 
+  const isCompleteForm = Boolean(editingId || directCompleteMode);
+  const showActiveCard = Boolean(activeChargeSession && !editingId);
+
   return (
     <div className={isCompact ? 'space-y-4' : 'space-y-6'}>
-      {/* Registration Form + Real-time Preview */}
-      <section
-        className={`rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 ${sectionPad}`}
-      >
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
-              {editingId ? t.charges.editTitle : t.charges.newTitle}
-            </h2>
-            <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-              {activeVehicle.brand} {activeVehicle.model} · {t.charges.capacityLabel}{' '}
-              <span className="font-mono-tabular font-medium text-slate-700 dark:text-slate-200">
-                {formatNumber(activeVehicle.batteryCapacityKwh, 1, locale)} kWh
-              </span>
-              {referencePreviousCharge && (
-                <>
-                  {' · '}
-                  {t.charges.lastRecord}{' '}
-                  <span className="font-mono-tabular">
-                    {formatNumber(referencePreviousCharge.odometerKm, 0, locale)} km ({referencePreviousCharge.endPercent}%)
-                  </span>
-                </>
-              )}
-            </p>
-          </div>
-          {editingId && (
-            <button
-              type="button"
-              onClick={resetForm}
-              className="text-xs font-medium text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
-            >
-              {t.vehicle.cancelEdit}
-            </button>
-          )}
-        </div>
-
-        <form onSubmit={handleSubmit} className="mt-6 space-y-5">
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      {showActiveCard && activeChargeSession ? (
+        /* Active In-Progress Charge Card */
+        <section
+          className={`rounded-xl border border-[var(--accent-soft-border)] bg-white dark:bg-slate-900 ${sectionPad}`}
+        >
+          <div className="flex flex-col justify-between gap-4 border-b border-slate-100 pb-4 dark:border-slate-800 sm:flex-row sm:items-center">
             <div>
-              <label
-                htmlFor="charge-start-pct"
-                className="block text-xs font-medium text-slate-700 dark:text-slate-300"
-              >
-                {t.charges.startPctLabel}
-              </label>
-              <input
-                id="charge-start-pct"
-                type="number"
-                step="0.5"
-                min="0"
-                max="100"
-                value={startPercent}
-                onChange={(e) => setStartPercent(e.target.value)}
-                placeholder="20"
-                className={`${inputClass} font-mono-tabular`}
-              />
-            </div>
-
-            <div>
-              <label
-                htmlFor="charge-end-pct"
-                className="block text-xs font-medium text-slate-700 dark:text-slate-300"
-              >
-                {t.charges.endPctLabel}
-              </label>
-              <input
-                id="charge-end-pct"
-                type="number"
-                step="0.5"
-                min="0"
-                max="100"
-                value={endPercent}
-                onChange={(e) => setEndPercent(e.target.value)}
-                placeholder="90"
-                className={`${inputClass} font-mono-tabular`}
-              />
-            </div>
-
-            <div>
-              <label
-                htmlFor="charge-odometer"
-                className="block text-xs font-medium text-slate-700 dark:text-slate-300"
-              >
-                {t.charges.odometerLabel}
-              </label>
-              <input
-                id="charge-odometer"
-                type="number"
-                step="0.1"
-                min="0"
-                value={odometerKm}
-                onChange={(e) => setOdometerKm(e.target.value)}
-                placeholder={
-                  referencePreviousCharge
-                    ? `> ${referencePreviousCharge.odometerKm}`
-                    : '15420'
-                }
-                className={`${inputClass} font-mono-tabular`}
-              />
-            </div>
-
-            <div>
-              <label
-                htmlFor="charge-datetime"
-                className="block text-xs font-medium text-slate-700 dark:text-slate-300"
-              >
-                {t.charges.datetimeLabel}
-              </label>
-              <input
-                id="charge-datetime"
-                type="datetime-local"
-                value={timestamp}
-                onChange={(e) => setTimestamp(e.target.value)}
-                className={`${inputClass} font-mono-tabular`}
-              />
-            </div>
-          </div>
-
-          {/* Link to Active Trip */}
-          {activeTrip ? (
-            <div className="rounded-lg border border-[var(--accent-soft-border)] bg-[var(--accent-soft-bg)] p-3.5">
-              <label className="flex cursor-pointer items-start gap-3">
-                <input
-                  type="checkbox"
-                  checked={linkActiveTrip}
-                  onChange={(e) => {
-                    setLinkActiveTrip(e.target.checked);
-                    setSelectedTripId(e.target.checked ? activeTrip.id : '');
-                  }}
-                  className="mt-0.5 h-4 w-4 rounded border-slate-300 accent-[var(--accent-solid)]"
-                />
-                <div className="text-xs">
-                  <span className="font-semibold text-slate-900 dark:text-slate-100">
-                    {t.charges.linkActiveTripTitle} {activeTrip.title}
-                  </span>
-                  <p className="mt-0.5 text-slate-600 dark:text-slate-300">
-                    {t.charges.linkActiveTripDesc}
-                  </p>
-                </div>
-              </label>
-            </div>
-          ) : (
-            vehicleTrips.length > 0 && (
-              <div>
-                <label
-                  htmlFor="charge-trip-select"
-                  className="block text-xs font-medium text-slate-700 dark:text-slate-300"
-                >
-                  {t.charges.linkTripLabel}
-                </label>
-                <select
-                  id="charge-trip-select"
-                  value={selectedTripId}
-                  onChange={(e) => setSelectedTripId(e.target.value)}
-                  className={`${inputClass} sm:max-w-md`}
-                >
-                  <option value="">{t.charges.noTripLink}</option>
-                  {vehicleTrips.map((tr) => (
-                    <option key={tr.id} value={tr.id}>
-                      {tr.title} ({tr.status === 'active' ? t.charges.tripActiveTag : t.charges.tripCompletedTag})
-                    </option>
-                  ))}
-                </select>
+              <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-[var(--accent-text)]">
+                <span className="inline-block h-2 w-2 animate-pulse rounded-full bg-[var(--accent-solid)]" />
+                <span>{t.charges.activeBannerBadge}</span>
+                <span aria-hidden="true">·</span>
+                <span>
+                  {t.charges.activeStartedAt}{' '}
+                  {formatDateTime(activeChargeSession.startedAt, locale)}
+                </span>
               </div>
-            )
-          )}
-
-          {/* Optional Metadata */}
-          <div className="grid grid-cols-1 gap-4 border-t border-slate-100 pt-4 dark:border-slate-800 sm:grid-cols-2 lg:grid-cols-4">
-            <div>
-              <label
-                htmlFor="charge-type"
-                className="block text-xs font-medium text-slate-700 dark:text-slate-300"
-              >
-                {t.charges.chargerTypeLabel}
-              </label>
-              <select
-                id="charge-type"
-                value={chargeType}
-                onChange={(e) => setChargeType(e.target.value as ChargeType)}
-                className={inputClass}
-              >
-                {CHARGE_TYPE_KEYS.map((key) => (
-                  <option key={key} value={key}>
-                    {t.chargeTypes[key]}
-                  </option>
-                ))}
-              </select>
+              <h2 className="mt-1 text-base font-semibold text-slate-900 dark:text-slate-100">
+                {activeVehicle.brand} {activeVehicle.model}
+              </h2>
+              <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                {t.charges.capacityLabel}{' '}
+                <span className="font-mono-tabular font-medium text-slate-700 dark:text-slate-200">
+                  {formatNumber(activeVehicle.batteryCapacityKwh, 1, locale)} kWh
+                </span>
+              </p>
             </div>
+          </div>
 
+          <div className="mt-4 grid grid-cols-2 gap-3 rounded-lg border border-slate-200 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-800/50 sm:grid-cols-3">
             <div>
-              <div className="flex items-center justify-between gap-2">
-                <label
-                  htmlFor="charge-cost"
-                  className="block text-xs font-medium text-slate-700 dark:text-slate-300"
-                >
-                  {t.charges.costLabel} ({currency})
-                </label>
-                {activeVehicle.energyRatePerKwh !== undefined &&
-                  preview?.kwhAdded !== null &&
-                  chargeType !== 'free' && (
-                    <button
-                      type="button"
-                      onClick={handleEstimateCost}
-                      className="text-[11px] font-medium text-[var(--accent-text)] hover:underline shrink-0"
-                    >
-                      {t.charges.estimateByRate}
-                    </button>
+              <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                {t.charges.activeStartBattery}
+              </p>
+              <p className="mt-1 font-mono-tabular text-lg font-semibold text-[var(--accent-text)]">
+                {activeChargeSession.startPercent}%
+              </p>
+            </div>
+            <div>
+              <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                {t.charges.activeOdometer}
+              </p>
+              <p className="mt-1 font-mono-tabular text-lg font-semibold text-slate-900 dark:text-slate-100">
+                {formatNumber(activeChargeSession.odometerKm, 0, locale)} km
+              </p>
+            </div>
+            {(activeChargeSession.chargeType ||
+              activeChargeSession.location ||
+              activeChargeSession.tripId) && (
+              <div className="col-span-2 sm:col-span-1">
+                <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                  {t.charges.chargerTypeLabel}
+                </p>
+                <p className="mt-1 truncate text-xs font-medium text-slate-700 dark:text-slate-200">
+                  {activeChargeSession.chargeType
+                    ? t.chargeTypes[activeChargeSession.chargeType]
+                    : t.chargeTypes.wallbox}
+                  {activeChargeSession.location
+                    ? ` · ${activeChargeSession.location}`
+                    : ''}
+                </p>
+                {activeChargeSession.tripId &&
+                  tripNameMap.get(activeChargeSession.tripId) && (
+                    <p className="mt-0.5 truncate text-[11px] text-[var(--accent-text)]">
+                      {t.charges.tripPrefix}{' '}
+                      {tripNameMap.get(activeChargeSession.tripId)}
+                    </p>
                   )}
               </div>
-              <input
-                id="charge-cost"
-                type="number"
-                step="0.01"
-                min="0"
-                disabled={chargeType === 'free'}
-                value={chargeType === 'free' ? '0' : cost}
-                onChange={(e) => setCost(e.target.value)}
-                placeholder="32.50"
-                className={`${inputClass} font-mono-tabular disabled:bg-slate-50 disabled:text-slate-400 dark:disabled:bg-slate-800/50 dark:disabled:text-slate-500`}
-              />
-            </div>
-
-            <div>
-              <label
-                htmlFor="charge-location"
-                className="block text-xs font-medium text-slate-700 dark:text-slate-300"
-              >
-                {t.charges.locationLabel}
-              </label>
-              <input
-                id="charge-location"
-                type="text"
-                value={location}
-                onChange={(e) => setLocation(e.target.value)}
-                placeholder={t.charges.locationPlaceholder}
-                className={inputClass}
-              />
-            </div>
-
-            <div>
-              <label
-                htmlFor="charge-notes"
-                className="block text-xs font-medium text-slate-700 dark:text-slate-300"
-              >
-                {t.charges.notesLabel}
-              </label>
-              <input
-                id="charge-notes"
-                type="text"
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-                placeholder={t.charges.notesPlaceholder}
-                className={inputClass}
-              />
-            </div>
+            )}
           </div>
 
-          {/* Skip Previous Interval (Reset Baseline) */}
-          {referencePreviousCharge && (
-            <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-3.5 dark:border-slate-800 dark:bg-slate-800/40">
-              <label className="flex cursor-pointer items-start gap-3">
-                <input
-                  type="checkbox"
-                  checked={skipPreviousInterval}
-                  onChange={(e) => setSkipPreviousInterval(e.target.checked)}
-                  className="mt-0.5 h-4 w-4 rounded border-slate-300 accent-[var(--accent-solid)]"
-                />
-                <div className="text-xs">
-                  <span className="font-semibold text-slate-900 dark:text-slate-100">
-                    {t.charges.skipIntervalLabel}
-                  </span>
-                  <p className="mt-0.5 text-slate-600 dark:text-slate-400">
-                    {t.charges.skipIntervalHint}
-                  </p>
-                </div>
-              </label>
-            </div>
-          )}
-
-          {/* Live Calculation Preview Strip */}
-          <div className="grid grid-cols-1 gap-3 rounded-lg border border-slate-200 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-800/50 sm:grid-cols-3">
-            <div>
-              <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                {t.charges.previewAdded}
-              </p>
-              <p className="mt-1 font-mono-tabular text-base font-semibold text-[var(--accent-text)]">
-                {preview?.kwhAdded !== null && preview?.kwhAdded !== undefined
-                  ? `+${formatNumber(preview.kwhAdded, 2, locale)} kWh`
-                  : '—'}
-              </p>
-            </div>
-            <div>
-              <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                {t.charges.previewConsumed}
-              </p>
-              <p className="mt-1 font-mono-tabular text-base font-semibold text-slate-900 dark:text-slate-100">
-                {!referencePreviousCharge
-                  ? t.charges.firstRecordBase
-                  : skipPreviousInterval
-                  ? t.charges.previewSkippedBase
-                  : preview?.kwhConsumed !== null && preview?.kwhConsumed !== undefined
-                  ? `${formatNumber(preview.kwhConsumed, 2, locale)} kWh (${formatNumber(preview.pctConsumed, 1, locale)}%)`
-                  : '—'}
-              </p>
-            </div>
-            <div>
-              <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                {t.charges.previewDistance}
-              </p>
-              <p className="mt-1 font-mono-tabular text-base font-semibold text-slate-900 dark:text-slate-100">
-                {!referencePreviousCharge || skipPreviousInterval
-                  ? '—'
-                  : preview?.distanceKm !== null && preview?.distanceKm !== undefined
-                  ? `${formatNumber(preview.distanceKm, 1, locale)} km`
-                  : '—'}
-              </p>
-            </div>
-          </div>
-
-          {formError && (
-            <div className="rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-700 dark:border-red-900/60 dark:bg-red-950/50 dark:text-red-300">
-              {formError}
-            </div>
-          )}
+          <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">
+            {t.charges.activeBlockHint}
+          </p>
 
           {savedBanner && (
-            <div className="rounded-lg border border-[var(--accent-soft-border)] bg-[var(--accent-soft-bg)] px-3.5 py-2.5 text-xs font-medium text-[var(--accent-text)]">
+            <div className="mt-4 rounded-lg border border-[var(--accent-soft-border)] bg-[var(--accent-soft-bg)] px-3.5 py-2.5 text-xs font-medium text-[var(--accent-text)]">
               {savedBanner}
             </div>
           )}
 
-          <div className="flex items-center justify-end gap-3">
-            {editingId && (
+          <div className="mt-5 flex flex-wrap items-center justify-end gap-3">
+            <button
+              type="button"
+              onClick={() => setCancelSessionConfirmOpen(true)}
+              className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-xs font-medium text-red-600 transition-colors hover:bg-red-50 dark:border-slate-700 dark:bg-slate-800 dark:text-red-400 dark:hover:bg-red-950/50 whitespace-nowrap shrink-0"
+            >
+              {t.charges.cancelSessionBtn}
+            </button>
+            <button
+              type="button"
+              onClick={openFinishModal}
+              className="inline-flex items-center gap-2 rounded-lg bg-[var(--accent-solid)] px-5 py-2.5 text-sm font-medium text-[var(--accent-on-solid)] transition-colors hover:bg-[var(--accent-solid-hover)] whitespace-nowrap shrink-0"
+            >
+              <Flag className="h-4 w-4" />
+              {t.charges.finishChargeBtn}
+            </button>
+          </div>
+        </section>
+      ) : (
+        /* Start Charge Form (Simplified) OR Edit/Complete Form */
+        <section
+          className={`rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 ${sectionPad}`}
+        >
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
+                {editingId
+                  ? t.charges.editTitle
+                  : directCompleteMode
+                  ? t.charges.newTitle
+                  : t.charges.startChargeTitle}
+              </h2>
+              <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                {activeVehicle.brand} {activeVehicle.model} ·{' '}
+                {t.charges.capacityLabel}{' '}
+                <span className="font-mono-tabular font-medium text-slate-700 dark:text-slate-200">
+                  {formatNumber(activeVehicle.batteryCapacityKwh, 1, locale)} kWh
+                </span>
+                {referencePreviousCharge && (
+                  <>
+                    {' · '}
+                    {t.charges.lastRecord}{' '}
+                    <span className="font-mono-tabular">
+                      {formatNumber(referencePreviousCharge.odometerKm, 0, locale)}{' '}
+                      km ({referencePreviousCharge.endPercent}%)
+                    </span>
+                  </>
+                )}
+              </p>
+            </div>
+            {editingId ? (
               <button
                 type="button"
                 onClick={resetForm}
-                className="rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 whitespace-nowrap shrink-0"
+                className="text-xs font-medium text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
               >
-                {t.common.cancel}
+                {t.vehicle.cancelEdit}
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  setDirectCompleteMode((prev) => !prev);
+                  setFormError(null);
+                  setSavedBanner(null);
+                }}
+                className="text-xs font-medium text-[var(--accent-text)] hover:underline"
+              >
+                {directCompleteMode
+                  ? t.charges.modeStartToggle
+                  : t.charges.modeCompletedToggle}
               </button>
             )}
-            <button
-              type="submit"
-              className="inline-flex items-center gap-2 rounded-lg bg-[var(--accent-solid)] px-5 py-2.5 text-sm font-medium text-[var(--accent-on-solid)] transition-colors hover:bg-[var(--accent-solid-hover)] whitespace-nowrap shrink-0"
-            >
-              <Plus className="h-4 w-4" />
-              {editingId ? t.charges.updateBtn : t.charges.saveBtn}
-            </button>
           </div>
-        </form>
-      </section>
+
+          <form onSubmit={handleSubmit} className="mt-5 space-y-4">
+            <div
+              className={`grid grid-cols-1 gap-4 ${
+                isCompleteForm ? 'sm:grid-cols-3' : 'sm:grid-cols-2'
+              }`}
+            >
+              <div>
+                <label
+                  htmlFor="charge-start-pct"
+                  className="block text-xs font-medium text-slate-700 dark:text-slate-300"
+                >
+                  {t.charges.startPctLabel}
+                </label>
+                <input
+                  id="charge-start-pct"
+                  type="number"
+                  step="0.5"
+                  min="0"
+                  max="100"
+                  value={startPercent}
+                  onChange={(e) => setStartPercent(e.target.value)}
+                  placeholder="20"
+                  className={`${inputClass} font-mono-tabular`}
+                />
+              </div>
+
+              {isCompleteForm && (
+                <div>
+                  <label
+                    htmlFor="charge-end-pct"
+                    className="block text-xs font-medium text-slate-700 dark:text-slate-300"
+                  >
+                    {t.charges.endPctLabel}
+                  </label>
+                  <input
+                    id="charge-end-pct"
+                    type="number"
+                    step="0.5"
+                    min="0"
+                    max="100"
+                    value={endPercent}
+                    onChange={(e) => setEndPercent(e.target.value)}
+                    placeholder="90"
+                    className={`${inputClass} font-mono-tabular`}
+                  />
+                </div>
+              )}
+
+              <div>
+                <label
+                  htmlFor="charge-odometer"
+                  className="block text-xs font-medium text-slate-700 dark:text-slate-300"
+                >
+                  {t.charges.odometerLabel}
+                </label>
+                <input
+                  id="charge-odometer"
+                  type="number"
+                  step="0.1"
+                  min="0"
+                  value={odometerKm}
+                  onChange={(e) => setOdometerKm(e.target.value)}
+                  placeholder={
+                    referencePreviousCharge
+                      ? `> ${referencePreviousCharge.odometerKm}`
+                      : '15420'
+                  }
+                  className={`${inputClass} font-mono-tabular`}
+                />
+              </div>
+            </div>
+
+            {/* Link to Active Trip (kept visible when a trip is active) */}
+            {activeTrip && (
+              <div className="rounded-lg border border-[var(--accent-soft-border)] bg-[var(--accent-soft-bg)] p-3.5">
+                <label className="flex cursor-pointer items-start gap-3">
+                  <input
+                    type="checkbox"
+                    checked={linkActiveTrip}
+                    onChange={(e) => {
+                      setLinkActiveTrip(e.target.checked);
+                      setSelectedTripId(e.target.checked ? activeTrip.id : '');
+                    }}
+                    className="mt-0.5 h-4 w-4 rounded border-slate-300 accent-[var(--accent-solid)]"
+                  />
+                  <div className="text-xs">
+                    <span className="font-semibold text-slate-900 dark:text-slate-100">
+                      {t.charges.linkActiveTripTitle} {activeTrip.title}
+                    </span>
+                    <p className="mt-0.5 text-slate-600 dark:text-slate-300">
+                      {t.charges.linkActiveTripDesc}
+                    </p>
+                  </div>
+                </label>
+              </div>
+            )}
+
+            {/* Collapsible Optional Fields */}
+            <div className="border-t border-slate-100 pt-3 dark:border-slate-800">
+              <button
+                type="button"
+                onClick={() => setShowMoreOptions((prev) => !prev)}
+                aria-expanded={showMoreOptions}
+                className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 transition-colors hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
+              >
+                {showMoreOptions ? (
+                  <ChevronUp className="h-4 w-4" />
+                ) : (
+                  <ChevronDown className="h-4 w-4" />
+                )}
+                <span>
+                  {showMoreOptions
+                    ? t.charges.optionalSectionHide
+                    : t.charges.optionalSectionShow}
+                </span>
+              </button>
+
+              {showMoreOptions && (
+                <div className="mt-4 space-y-4">
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                    <div>
+                      <label
+                        htmlFor="charge-datetime"
+                        className="block text-xs font-medium text-slate-700 dark:text-slate-300"
+                      >
+                        {t.charges.datetimeLabel}
+                      </label>
+                      <input
+                        id="charge-datetime"
+                        type="datetime-local"
+                        value={timestamp || toLocalDateTimeInput()}
+                        onChange={(e) => setTimestamp(e.target.value)}
+                        className={`${inputClass} font-mono-tabular`}
+                      />
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor="charge-type"
+                        className="block text-xs font-medium text-slate-700 dark:text-slate-300"
+                      >
+                        {t.charges.chargerTypeLabel}
+                      </label>
+                      <select
+                        id="charge-type"
+                        value={chargeType}
+                        onChange={(e) => setChargeType(e.target.value as ChargeType)}
+                        className={inputClass}
+                      >
+                        {CHARGE_TYPE_KEYS.map((key) => (
+                          <option key={key} value={key}>
+                            {t.chargeTypes[key]}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div>
+                      <div className="flex items-center justify-between gap-2">
+                        <label
+                          htmlFor="charge-cost"
+                          className="block text-xs font-medium text-slate-700 dark:text-slate-300"
+                        >
+                          {t.charges.costLabel} ({currency})
+                        </label>
+                        {activeVehicle.energyRatePerKwh !== undefined &&
+                          preview?.kwhAdded !== null &&
+                          chargeType !== 'free' && (
+                            <button
+                              type="button"
+                              onClick={handleEstimateCost}
+                              className="text-[11px] font-medium text-[var(--accent-text)] hover:underline shrink-0"
+                            >
+                              {t.charges.estimateByRate}
+                            </button>
+                          )}
+                      </div>
+                      <input
+                        id="charge-cost"
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        disabled={chargeType === 'free'}
+                        value={chargeType === 'free' ? '0' : cost}
+                        onChange={(e) => setCost(e.target.value)}
+                        placeholder="32.50"
+                        className={`${inputClass} font-mono-tabular disabled:bg-slate-50 disabled:text-slate-400 dark:disabled:bg-slate-800/50 dark:disabled:text-slate-500`}
+                      />
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor="charge-location"
+                        className="block text-xs font-medium text-slate-700 dark:text-slate-300"
+                      >
+                        {t.charges.locationLabel}
+                      </label>
+                      <input
+                        id="charge-location"
+                        type="text"
+                        value={location}
+                        onChange={(e) => setLocation(e.target.value)}
+                        placeholder={t.charges.locationPlaceholder}
+                        className={inputClass}
+                      />
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor="charge-notes"
+                        className="block text-xs font-medium text-slate-700 dark:text-slate-300"
+                      >
+                        {t.charges.notesLabel}
+                      </label>
+                      <input
+                        id="charge-notes"
+                        type="text"
+                        value={notes}
+                        onChange={(e) => setNotes(e.target.value)}
+                        placeholder={t.charges.notesPlaceholder}
+                        className={inputClass}
+                      />
+                    </div>
+
+                    {!activeTrip && vehicleTrips.length > 0 && (
+                      <div>
+                        <label
+                          htmlFor="charge-trip-select"
+                          className="block text-xs font-medium text-slate-700 dark:text-slate-300"
+                        >
+                          {t.charges.linkTripLabel}
+                        </label>
+                        <select
+                          id="charge-trip-select"
+                          value={selectedTripId}
+                          onChange={(e) => setSelectedTripId(e.target.value)}
+                          className={inputClass}
+                        >
+                          <option value="">{t.charges.noTripLink}</option>
+                          {vehicleTrips.map((tr) => (
+                            <option key={tr.id} value={tr.id}>
+                              {tr.title} (
+                              {tr.status === 'active'
+                                ? t.charges.tripActiveTag
+                                : t.charges.tripCompletedTag}
+                              )
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    )}
+                  </div>
+
+                  {referencePreviousCharge && (
+                    <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-3.5 dark:border-slate-800 dark:bg-slate-800/40">
+                      <label className="flex cursor-pointer items-start gap-3">
+                        <input
+                          type="checkbox"
+                          checked={skipPreviousInterval}
+                          onChange={(e) =>
+                            setSkipPreviousInterval(e.target.checked)
+                          }
+                          className="mt-0.5 h-4 w-4 rounded border-slate-300 accent-[var(--accent-solid)]"
+                        />
+                        <div className="text-xs">
+                          <span className="font-semibold text-slate-900 dark:text-slate-100">
+                            {t.charges.skipIntervalLabel}
+                          </span>
+                          <p className="mt-0.5 text-slate-600 dark:text-slate-400">
+                            {t.charges.skipIntervalHint}
+                          </p>
+                        </div>
+                      </label>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* Live Calculation Preview Strip (shown when complete mode or user entered data with a previous baseline) */}
+            {(isCompleteForm ||
+              (referencePreviousCharge &&
+                (startPercent !== '' || odometerKm !== ''))) && (
+              <div
+                className={`grid grid-cols-1 gap-3 rounded-lg border border-slate-200 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-800/50 ${
+                  isCompleteForm ? 'sm:grid-cols-3' : 'sm:grid-cols-2'
+                }`}
+              >
+                {isCompleteForm && (
+                  <div>
+                    <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                      {t.charges.previewAdded}
+                    </p>
+                    <p className="mt-1 font-mono-tabular text-base font-semibold text-[var(--accent-text)]">
+                      {preview?.kwhAdded !== null &&
+                      preview?.kwhAdded !== undefined
+                        ? `+${formatNumber(preview.kwhAdded, 2, locale)} kWh`
+                        : '—'}
+                    </p>
+                  </div>
+                )}
+                <div>
+                  <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                    {t.charges.previewConsumed}
+                  </p>
+                  <p className="mt-1 font-mono-tabular text-base font-semibold text-slate-900 dark:text-slate-100">
+                    {!referencePreviousCharge
+                      ? t.charges.firstRecordBase
+                      : skipPreviousInterval
+                      ? t.charges.previewSkippedBase
+                      : preview?.kwhConsumed !== null &&
+                        preview?.kwhConsumed !== undefined
+                      ? `${formatNumber(preview.kwhConsumed, 2, locale)} kWh (${formatNumber(preview.pctConsumed, 1, locale)}%)`
+                      : '—'}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                    {t.charges.previewDistance}
+                  </p>
+                  <p className="mt-1 font-mono-tabular text-base font-semibold text-slate-900 dark:text-slate-100">
+                    {!referencePreviousCharge || skipPreviousInterval
+                      ? '—'
+                      : preview?.distanceKm !== null &&
+                        preview?.distanceKm !== undefined
+                      ? `${formatNumber(preview.distanceKm, 1, locale)} km`
+                      : '—'}
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {formError && (
+              <div className="rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-700 dark:border-red-900/60 dark:bg-red-950/50 dark:text-red-300">
+                {formError}
+              </div>
+            )}
+
+            {savedBanner && (
+              <div className="rounded-lg border border-[var(--accent-soft-border)] bg-[var(--accent-soft-bg)] px-3.5 py-2.5 text-xs font-medium text-[var(--accent-text)]">
+                {savedBanner}
+              </div>
+            )}
+
+            <div className="flex items-center justify-end gap-3">
+              {editingId && (
+                <button
+                  type="button"
+                  onClick={resetForm}
+                  className="rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 whitespace-nowrap shrink-0"
+                >
+                  {t.common.cancel}
+                </button>
+              )}
+              <button
+                type="submit"
+                className="inline-flex items-center gap-2 rounded-lg bg-[var(--accent-solid)] px-5 py-2.5 text-sm font-medium text-[var(--accent-on-solid)] transition-colors hover:bg-[var(--accent-solid-hover)] whitespace-nowrap shrink-0"
+              >
+                {editingId ? (
+                  <>
+                    <Plus className="h-4 w-4" />
+                    {t.charges.updateBtn}
+                  </>
+                ) : directCompleteMode ? (
+                  <>
+                    <Plus className="h-4 w-4" />
+                    {t.charges.saveBtn}
+                  </>
+                ) : (
+                  <>
+                    <Play className="h-4 w-4" />
+                    {t.charges.startChargeBtn}
+                  </>
+                )}
+              </button>
+            </div>
+          </form>
+        </section>
+      )}
 
       {/* Charges History Table */}
       <section
@@ -783,7 +1232,8 @@ export const ChargesView: React.FC<ChargesViewProps> = ({
               {t.charges.historyTitle} ({vehicleCharges.length})
             </h2>
             <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-              {t.charges.historySubtitle} ({formatNumber(activeVehicle.batteryCapacityKwh, 1, locale)} kWh).
+              {t.charges.historySubtitle} (
+              {formatNumber(activeVehicle.batteryCapacityKwh, 1, locale)} kWh).
             </p>
           </div>
 
@@ -849,7 +1299,10 @@ export const ChargesView: React.FC<ChargesViewProps> = ({
                     ? tripNameMap.get(c.tripId)
                     : undefined;
                   return (
-                    <tr key={c.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/50">
+                    <tr
+                      key={c.id}
+                      className="hover:bg-slate-50/70 dark:hover:bg-slate-800/50"
+                    >
                       <td className="py-3 pr-4">
                         <div className="font-medium text-slate-900 dark:text-slate-100">
                           {formatDateTime(c.timestamp, locale)}
@@ -862,13 +1315,17 @@ export const ChargesView: React.FC<ChargesViewProps> = ({
                           </span>
                           {c.location && (
                             <>
-                              <span className="mx-1.5" aria-hidden="true">·</span>
+                              <span className="mx-1.5" aria-hidden="true">
+                                ·
+                              </span>
                               <span>{c.location}</span>
                             </>
                           )}
                           {linkedTripTitle && (
                             <>
-                              <span className="mx-1.5" aria-hidden="true">·</span>
+                              <span className="mx-1.5" aria-hidden="true">
+                                ·
+                              </span>
                               <span className="font-medium text-[var(--accent-text)]">
                                 {t.charges.tripPrefix} {linkedTripTitle}
                               </span>
@@ -931,6 +1388,296 @@ export const ChargesView: React.FC<ChargesViewProps> = ({
         )}
       </section>
 
+      {/* Finish Active Charge Modal */}
+      {finishModalOpen && activeChargeSession && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-[1px]"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="finish-charge-modal-title"
+        >
+          <div className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-xl border border-slate-200 bg-white p-6 shadow-xl dark:border-slate-800 dark:bg-slate-900">
+            <div className="flex items-start justify-between gap-4">
+              <div className="flex items-start gap-3">
+                <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[var(--accent-soft-bg)] text-[var(--accent-text)]">
+                  <Zap className="h-5 w-5" />
+                </div>
+                <div>
+                  <h3
+                    id="finish-charge-modal-title"
+                    className="text-base font-semibold text-slate-900 dark:text-slate-100"
+                  >
+                    {t.charges.finishModalTitle}
+                  </h3>
+                  <p className="mt-1 text-xs leading-relaxed text-slate-600 dark:text-slate-400">
+                    {t.charges.finishModalSubtitle}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setFinishModalOpen(false)}
+                aria-label={t.common.close}
+                className="rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600 dark:text-slate-500 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 font-mono-tabular text-xs text-slate-600 dark:border-slate-800 dark:bg-slate-800/50 dark:text-slate-300">
+              <span>
+                {t.charges.activeStartBattery}:{' '}
+                <strong className="text-slate-900 dark:text-slate-100">
+                  {activeChargeSession.startPercent}%
+                </strong>
+              </span>
+              <span aria-hidden="true">·</span>
+              <span>
+                {formatNumber(activeChargeSession.odometerKm, 0, locale)} km
+              </span>
+            </div>
+
+            <form onSubmit={handleFinishSubmit} className="mt-4 space-y-4">
+              <div>
+                <label
+                  htmlFor="finish-charge-end-pct"
+                  className="block text-xs font-medium text-slate-700 dark:text-slate-300"
+                >
+                  {t.charges.endPctLabel}
+                </label>
+                <input
+                  id="finish-charge-end-pct"
+                  type="number"
+                  step="0.5"
+                  min={activeChargeSession.startPercent}
+                  max="100"
+                  autoFocus
+                  value={finishEndPercent}
+                  onChange={(e) => setFinishEndPercent(e.target.value)}
+                  placeholder="90"
+                  className={`${inputClass} font-mono-tabular`}
+                />
+              </div>
+
+              <div className="rounded-lg border border-slate-200 bg-slate-50/70 px-3.5 py-3 dark:border-slate-800 dark:bg-slate-800/50">
+                <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                  {t.charges.previewAdded}
+                </p>
+                <p className="mt-0.5 font-mono-tabular text-base font-semibold text-[var(--accent-text)]">
+                  {finishPreview?.kwhAdded !== null &&
+                  finishPreview?.kwhAdded !== undefined
+                    ? `+${formatNumber(finishPreview.kwhAdded, 2, locale)} kWh`
+                    : '—'}
+                </p>
+              </div>
+
+              <div className="border-t border-slate-100 pt-3 dark:border-slate-800">
+                <button
+                  type="button"
+                  onClick={() => setFinishShowMoreOptions((prev) => !prev)}
+                  aria-expanded={finishShowMoreOptions}
+                  className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 transition-colors hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
+                >
+                  {finishShowMoreOptions ? (
+                    <ChevronUp className="h-4 w-4" />
+                  ) : (
+                    <ChevronDown className="h-4 w-4" />
+                  )}
+                  <span>
+                    {finishShowMoreOptions
+                      ? t.charges.optionalSectionHide
+                      : t.charges.optionalSectionShow}
+                  </span>
+                </button>
+
+                {finishShowMoreOptions && (
+                  <div className="mt-3 space-y-3">
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      <div>
+                        <label
+                          htmlFor="finish-charge-type"
+                          className="block text-xs font-medium text-slate-700 dark:text-slate-300"
+                        >
+                          {t.charges.chargerTypeLabel}
+                        </label>
+                        <select
+                          id="finish-charge-type"
+                          value={finishChargeType}
+                          onChange={(e) =>
+                            setFinishChargeType(e.target.value as ChargeType)
+                          }
+                          className={inputClass}
+                        >
+                          {CHARGE_TYPE_KEYS.map((key) => (
+                            <option key={key} value={key}>
+                              {t.chargeTypes[key]}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <div>
+                        <div className="flex items-center justify-between gap-2">
+                          <label
+                            htmlFor="finish-charge-cost"
+                            className="block text-xs font-medium text-slate-700 dark:text-slate-300"
+                          >
+                            {t.charges.costLabel} ({currency})
+                          </label>
+                          {activeVehicle.energyRatePerKwh !== undefined &&
+                            finishPreview?.kwhAdded !== null &&
+                            finishChargeType !== 'free' && (
+                              <button
+                                type="button"
+                                onClick={handleEstimateFinishCost}
+                                className="text-[11px] font-medium text-[var(--accent-text)] hover:underline shrink-0"
+                              >
+                                {t.charges.estimateByRate}
+                              </button>
+                            )}
+                        </div>
+                        <input
+                          id="finish-charge-cost"
+                          type="number"
+                          step="0.01"
+                          min="0"
+                          disabled={finishChargeType === 'free'}
+                          value={finishChargeType === 'free' ? '0' : finishCost}
+                          onChange={(e) => setFinishCost(e.target.value)}
+                          placeholder="32.50"
+                          className={`${inputClass} font-mono-tabular disabled:bg-slate-50 disabled:text-slate-400 dark:disabled:bg-slate-800/50 dark:disabled:text-slate-500`}
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor="finish-charge-location"
+                        className="block text-xs font-medium text-slate-700 dark:text-slate-300"
+                      >
+                        {t.charges.locationLabel}
+                      </label>
+                      <input
+                        id="finish-charge-location"
+                        type="text"
+                        value={finishLocation}
+                        onChange={(e) => setFinishLocation(e.target.value)}
+                        placeholder={t.charges.locationPlaceholder}
+                        className={inputClass}
+                      />
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor="finish-charge-notes"
+                        className="block text-xs font-medium text-slate-700 dark:text-slate-300"
+                      >
+                        {t.charges.notesLabel}
+                      </label>
+                      <input
+                        id="finish-charge-notes"
+                        type="text"
+                        value={finishNotes}
+                        onChange={(e) => setFinishNotes(e.target.value)}
+                        placeholder={t.charges.notesPlaceholder}
+                        className={inputClass}
+                      />
+                    </div>
+
+                    {vehicleTrips.length > 0 && (
+                      <div>
+                        <label
+                          htmlFor="finish-charge-trip"
+                          className="block text-xs font-medium text-slate-700 dark:text-slate-300"
+                        >
+                          {t.charges.linkTripLabel}
+                        </label>
+                        <select
+                          id="finish-charge-trip"
+                          value={finishTripId}
+                          onChange={(e) => setFinishTripId(e.target.value)}
+                          className={inputClass}
+                        >
+                          <option value="">{t.charges.noTripLink}</option>
+                          {vehicleTrips.map((tr) => (
+                            <option key={tr.id} value={tr.id}>
+                              {tr.title} (
+                              {tr.status === 'active'
+                                ? t.charges.tripActiveTag
+                                : t.charges.tripCompletedTag}
+                              )
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    )}
+
+                    {referencePreviousCharge && (
+                      <label className="flex cursor-pointer items-start gap-2.5 rounded-lg border border-slate-200 bg-slate-50/70 p-3 text-xs dark:border-slate-800 dark:bg-slate-800/40">
+                        <input
+                          type="checkbox"
+                          checked={finishSkipInterval}
+                          onChange={(e) =>
+                            setFinishSkipInterval(e.target.checked)
+                          }
+                          className="mt-0.5 h-4 w-4 rounded border-slate-300 accent-[var(--accent-solid)]"
+                        />
+                        <span>
+                          <span className="font-semibold text-slate-900 dark:text-slate-100">
+                            {t.charges.skipIntervalLabel}
+                          </span>
+                          <span className="mt-0.5 block text-slate-600 dark:text-slate-400">
+                            {t.charges.skipIntervalHint}
+                          </span>
+                        </span>
+                      </label>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              {finishError && (
+                <div className="rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-700 dark:border-red-900/60 dark:bg-red-950/50 dark:text-red-300">
+                  {finishError}
+                </div>
+              )}
+
+              <div className="flex items-center justify-end gap-3 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setFinishModalOpen(false)}
+                  className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 whitespace-nowrap shrink-0"
+                >
+                  {t.common.cancel}
+                </button>
+                <button
+                  type="submit"
+                  className="inline-flex items-center gap-2 rounded-lg bg-[var(--accent-solid)] px-5 py-2 text-sm font-medium text-[var(--accent-on-solid)] transition-colors hover:bg-[var(--accent-solid-hover)] whitespace-nowrap shrink-0"
+                >
+                  <Flag className="h-4 w-4" />
+                  {t.charges.finishModalSaveBtn}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      <ConfirmDialog
+        open={cancelSessionConfirmOpen}
+        title={t.charges.cancelSessionTitle}
+        description={t.charges.cancelSessionDesc}
+        confirmLabel={t.charges.cancelSessionConfirm}
+        onCancel={() => setCancelSessionConfirmOpen(false)}
+        onConfirm={() => {
+          if (activeChargeSession) {
+            onCancelChargeSession(activeChargeSession.id);
+          }
+          setCancelSessionConfirmOpen(false);
+          setSavedBanner(null);
+        }}
+      />
+
       <ConfirmDialog
         open={Boolean(deleteTarget)}
         title={t.charges.deleteTitle}
@@ -976,10 +1723,10 @@ export const ChargesView: React.FC<ChargesViewProps> = ({
                         }).`}
                   </p>
                   <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
-                    {formatNumber(pendingAnomaly.previousOdometerKm, 0, locale)} km (
-                    {pendingAnomaly.previousEndPercent}%) →{' '}
-                    {formatNumber(pendingAnomaly.charge.odometerKm, 0, locale)} km (
-                    {pendingAnomaly.charge.startPercent}%)
+                    {formatNumber(pendingAnomaly.previousOdometerKm, 0, locale)}{' '}
+                    km ({pendingAnomaly.previousEndPercent}%) →{' '}
+                    {formatNumber(pendingAnomaly.charge.odometerKm, 0, locale)}{' '}
+                    km ({pendingAnomaly.charge.startPercent}%)
                   </p>
                   <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-400">
                     {t.charges.anomalyQuestion}
@@ -1000,10 +1747,13 @@ export const ChargesView: React.FC<ChargesViewProps> = ({
               <button
                 type="button"
                 onClick={() =>
-                  commitSaveCharge({
-                    ...pendingAnomaly.charge,
-                    skipPreviousInterval: false,
-                  })
+                  commitSaveCharge(
+                    {
+                      ...pendingAnomaly.charge,
+                      skipPreviousInterval: false,
+                    },
+                    pendingAnomaly.finishSessionId
+                  )
                 }
                 className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 whitespace-nowrap shrink-0"
               >
@@ -1012,10 +1762,13 @@ export const ChargesView: React.FC<ChargesViewProps> = ({
               <button
                 type="button"
                 onClick={() =>
-                  commitSaveCharge({
-                    ...pendingAnomaly.charge,
-                    skipPreviousInterval: true,
-                  })
+                  commitSaveCharge(
+                    {
+                      ...pendingAnomaly.charge,
+                      skipPreviousInterval: true,
+                    },
+                    pendingAnomaly.finishSessionId
+                  )
                 }
                 className="rounded-lg bg-[var(--accent-solid)] px-4 py-2 text-sm font-medium text-[var(--accent-on-solid)] transition-colors hover:bg-[var(--accent-solid-hover)] whitespace-nowrap shrink-0"
               >

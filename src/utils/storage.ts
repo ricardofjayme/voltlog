@@ -1,7 +1,7 @@
 import { Capacitor } from '@capacitor/core';
 import { Directory, Encoding, Filesystem } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
-import { AppData, ChargeLog, Trip, Vehicle } from '../types/ev';
+import { ActiveChargeSession, AppData, ChargeLog, Trip, Vehicle } from '../types/ev';
 import { CHARGE_TYPE_LABELS, recalculateVehicleCharges } from './calculations';
 
 const STORAGE_KEY = 'voltlog_app_data_v1';
@@ -13,6 +13,7 @@ export function createEmptyAppData(): AppData {
     activeVehicleId: null,
     charges: [],
     trips: [],
+    activeCharges: [],
     updatedAt: new Date().toISOString(),
   };
 }
@@ -28,6 +29,9 @@ export function loadAppData(): AppData {
     const vehicles = parsed.vehicles as Vehicle[];
     let charges = Array.isArray(parsed.charges) ? (parsed.charges as ChargeLog[]) : [];
     const trips = Array.isArray(parsed.trips) ? (parsed.trips as Trip[]) : [];
+    const activeCharges = Array.isArray(parsed.activeCharges)
+      ? (parsed.activeCharges as ActiveChargeSession[])
+      : [];
     const activeVehicleId =
       parsed.activeVehicleId && vehicles.some((v) => v.id === parsed.activeVehicleId)
         ? parsed.activeVehicleId
@@ -43,6 +47,7 @@ export function loadAppData(): AppData {
       activeVehicleId,
       charges,
       trips,
+      activeCharges,
       updatedAt: parsed.updatedAt || new Date().toISOString(),
     };
   } catch {
@@ -90,12 +95,24 @@ export function parseAndValidateBackup(rawText: string): AppData {
       ? parsed.activeVehicleId
       : parsed.vehicles[0]?.id ?? null;
 
+  const activeCharges = Array.isArray(parsed.activeCharges)
+    ? (parsed.activeCharges as ActiveChargeSession[]).filter(
+        (ac) =>
+          ac &&
+          typeof ac.id === 'string' &&
+          typeof ac.vehicleId === 'string' &&
+          typeof ac.odometerKm === 'number' &&
+          typeof ac.startPercent === 'number'
+      )
+    : [];
+
   return {
     version: 1,
     vehicles: parsed.vehicles,
     activeVehicleId,
     charges: normalizedCharges,
     trips: parsed.trips,
+    activeCharges,
     updatedAt: new Date().toISOString(),
   };
 }
@@ -370,6 +387,7 @@ export function createSampleDemoData(): AppData {
     activeVehicleId: vehicleId,
     charges,
     trips,
+    activeCharges: [],
     updatedAt: new Date().toISOString(),
   };
 }

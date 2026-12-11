@@ -30,6 +30,7 @@ export interface Translations {
     activeVehicleLabel: string;
     batteryLabel: string;
     offlineModeActive: string;
+    activeChargeBtn: string;
   };
   chargeTypes: Record<ChargeType, string>;
   common: {
@@ -121,6 +122,10 @@ export interface Translations {
     linkedChargesCount: string;
     logChargeInTrip: string;
     finishTrip: string;
+    activeChargeLabel: string;
+    activeChargeInitial: string;
+    finishChargeBtn: string;
+    openChargeBtn: string;
     avgKwhPerKm: string;
     equivKmPerKwh: string;
     awaitingData: string;
@@ -272,6 +277,26 @@ export interface Translations {
     anomalyQuestion: string;
     anomalyIgnoreBtn: string;
     anomalyKeepBtn: string;
+    startChargeTitle: string;
+    startChargeBtn: string;
+    modeCompletedToggle: string;
+    modeStartToggle: string;
+    optionalSectionShow: string;
+    optionalSectionHide: string;
+    activeBannerBadge: string;
+    activeStartedAt: string;
+    activeStartBattery: string;
+    activeOdometer: string;
+    activeBlockHint: string;
+    finishChargeBtn: string;
+    cancelSessionBtn: string;
+    cancelSessionTitle: string;
+    cancelSessionDesc: string;
+    cancelSessionConfirm: string;
+    sessionStartedBanner: string;
+    finishModalTitle: string;
+    finishModalSubtitle: string;
+    finishModalSaveBtn: string;
   };
   trips: {
     needVehicleTitle: string;
@@ -453,6 +478,7 @@ export const TRANSLATIONS: Record<AppLanguage, Translations> = {
       activeVehicleLabel: 'Veículo ativo',
       batteryLabel: 'Bateria',
       offlineModeActive: 'Modo offline ativo',
+      activeChargeBtn: 'Recarga em andamento',
     },
     chargeTypes: {
       ac_home: 'Residencial (AC)',
@@ -554,6 +580,10 @@ export const TRANSLATIONS: Record<AppLanguage, Translations> = {
       linkedChargesCount: 'recarga(s) vinculada(s)',
       logChargeInTrip: 'Registrar recarga na viagem',
       finishTrip: 'Encerrar viagem',
+      activeChargeLabel: 'Recarga em andamento',
+      activeChargeInitial: 'Início:',
+      finishChargeBtn: 'Encerrar recarga',
+      openChargeBtn: 'Abrir recarga',
       avgKwhPerKm: 'Média de kW por KM',
       equivKmPerKwh: 'Equivale a',
       awaitingData: 'Aguardando 2ª recarga ou viagem',
@@ -718,6 +748,30 @@ export const TRANSLATIONS: Record<AppLanguage, Translations> = {
         'Você fez recargas sem registrar nesse período? Se sim, ignore o intervalo anterior para não distorcer sua média de consumo.',
       anomalyIgnoreBtn: 'Ignorar intervalo anterior',
       anomalyKeepBtn: 'Incluir mesmo assim',
+      startChargeTitle: 'Iniciar nova recarga',
+      startChargeBtn: 'Iniciar recarga',
+      modeCompletedToggle: 'Já terminou? Registrar completa',
+      modeStartToggle: 'Voltar para iniciar recarga',
+      optionalSectionShow: 'Mais opções (data, carregador, custo, local...)',
+      optionalSectionHide: 'Ocultar opções adicionais',
+      activeBannerBadge: 'Recarga em andamento',
+      activeStartedAt: 'Iniciada em',
+      activeStartBattery: 'Bateria inicial',
+      activeOdometer: 'Odômetro',
+      activeBlockHint:
+        'Encerre ou cancele esta sessão antes de iniciar uma nova recarga para este veículo.',
+      finishChargeBtn: 'Encerrar recarga',
+      cancelSessionBtn: 'Cancelar recarga',
+      cancelSessionTitle: 'Cancelar recarga em andamento?',
+      cancelSessionDesc:
+        'Os dados iniciais salvos temporariamente para esta sessão serão descartados.',
+      cancelSessionConfirm: 'Descartar sessão',
+      sessionStartedBanner:
+        'Recarga iniciada e salva! Mesmo que o app seja fechado, você pode voltar aqui e encerrar quando terminar.',
+      finishModalTitle: 'Encerrar recarga',
+      finishModalSubtitle:
+        'Informe a porcentagem final da bateria para concluir e salvar o registro definitivo.',
+      finishModalSaveBtn: 'Salvar recarga',
     },
     trips: {
       needVehicleTitle: 'Cadastre um veículo primeiro',
@@ -915,6 +969,7 @@ export const TRANSLATIONS: Record<AppLanguage, Translations> = {
       activeVehicleLabel: 'Active vehicle',
       batteryLabel: 'Battery',
       offlineModeActive: 'Offline mode active',
+      activeChargeBtn: 'Charging in progress',
     },
     chargeTypes: {
       ac_home: 'Home Outlet (AC)',
@@ -1016,6 +1071,10 @@ export const TRANSLATIONS: Record<AppLanguage, Translations> = {
       linkedChargesCount: 'linked charge(s)',
       logChargeInTrip: 'Log trip charge',
       finishTrip: 'End trip',
+      activeChargeLabel: 'Charging in progress',
+      activeChargeInitial: 'Started:',
+      finishChargeBtn: 'Finish charge',
+      openChargeBtn: 'Open charge',
       avgKwhPerKm: 'Avg kWh per KM',
       equivKmPerKwh: 'Equivalent to',
       awaitingData: 'Waiting for 2nd charge or trip',
@@ -1179,6 +1238,30 @@ export const TRANSLATIONS: Record<AppLanguage, Translations> = {
         'Did you charge without logging during this period? If so, ignore the previous interval to keep your consumption averages accurate.',
       anomalyIgnoreBtn: 'Ignore previous interval',
       anomalyKeepBtn: 'Include anyway',
+      startChargeTitle: 'Start new charge',
+      startChargeBtn: 'Start charging',
+      modeCompletedToggle: 'Already finished? Log complete',
+      modeStartToggle: 'Back to start charge',
+      optionalSectionShow: 'More options (date, charger, cost, location...)',
+      optionalSectionHide: 'Hide additional options',
+      activeBannerBadge: 'Charging in progress',
+      activeStartedAt: 'Started',
+      activeStartBattery: 'Start battery',
+      activeOdometer: 'Odometer',
+      activeBlockHint:
+        'Finish or cancel this session before starting another charge for this vehicle.',
+      finishChargeBtn: 'Finish charge',
+      cancelSessionBtn: 'Cancel charge',
+      cancelSessionTitle: 'Cancel active charge?',
+      cancelSessionDesc:
+        'The temporarily saved starting data for this session will be discarded.',
+      cancelSessionConfirm: 'Discard session',
+      sessionStartedBanner:
+        'Charging session started and saved! Even if you close the app, you can return anytime to finish it.',
+      finishModalTitle: 'Finish charging',
+      finishModalSubtitle:
+        'Enter the final battery percentage to complete and save your charge record.',
+      finishModalSaveBtn: 'Save charge',
     },
     trips: {
       needVehicleTitle: 'Add a vehicle first',
@@ -1375,6 +1458,7 @@ export const TRANSLATIONS: Record<AppLanguage, Translations> = {
       activeVehicleLabel: 'Vehículo activo',
       batteryLabel: 'Batería',
       offlineModeActive: 'Modo sin conexión activo',
+      activeChargeBtn: 'Carga en curso',
     },
     chargeTypes: {
       ac_home: 'Doméstico (AC)',
@@ -1476,6 +1560,10 @@ export const TRANSLATIONS: Record<AppLanguage, Translations> = {
       linkedChargesCount: 'carga(s) vinculada(s)',
       logChargeInTrip: 'Registrar carga en viaje',
       finishTrip: 'Finalizar viaje',
+      activeChargeLabel: 'Carga en curso',
+      activeChargeInitial: 'Inicio:',
+      finishChargeBtn: 'Finalizar carga',
+      openChargeBtn: 'Ver carga',
       avgKwhPerKm: 'Promedio kWh por KM',
       equivKmPerKwh: 'Equivale a',
       awaitingData: 'Esperando 2ª carga o viaje',
@@ -1640,6 +1728,30 @@ export const TRANSLATIONS: Record<AppLanguage, Translations> = {
         '¿Cargaste sin registrar en ese período? Si es así, ignora el intervalo anterior para no distorsionar tu promedio.',
       anomalyIgnoreBtn: 'Ignorar intervalo anterior',
       anomalyKeepBtn: 'Incluir de todos modos',
+      startChargeTitle: 'Iniciar nueva carga',
+      startChargeBtn: 'Iniciar carga',
+      modeCompletedToggle: '¿Ya terminó? Registrar completa',
+      modeStartToggle: 'Volver a iniciar carga',
+      optionalSectionShow: 'Más opciones (fecha, cargador, costo, ubicación...)',
+      optionalSectionHide: 'Ocultar opciones adicionales',
+      activeBannerBadge: 'Carga en curso',
+      activeStartedAt: 'Iniciada el',
+      activeStartBattery: 'Batería inicial',
+      activeOdometer: 'Odómetro',
+      activeBlockHint:
+        'Finaliza o cancela esta sesión antes de iniciar otra carga para este vehículo.',
+      finishChargeBtn: 'Finalizar carga',
+      cancelSessionBtn: 'Cancelar carga',
+      cancelSessionTitle: '¿Cancelar carga en curso?',
+      cancelSessionDesc:
+        'Se descartarán los datos iniciales guardados temporalmente para esta sesión.',
+      cancelSessionConfirm: 'Descartar sesión',
+      sessionStartedBanner:
+        '¡Carga iniciada y guardada! Aunque cierres la app, puedes volver aquí y finalizarla cuando termines.',
+      finishModalTitle: 'Finalizar carga',
+      finishModalSubtitle:
+        'Ingresa el porcentaje final de batería para completar y guardar el registro definitivo.',
+      finishModalSaveBtn: 'Guardar carga',
     },
     trips: {
       needVehicleTitle: 'Registra un vehículo primero',

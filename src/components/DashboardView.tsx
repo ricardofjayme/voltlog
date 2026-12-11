@@ -3,12 +3,19 @@ import {
   ArrowRight,
   BatteryCharging,
   Car,
+  Flag,
   Plus,
   Route,
   Sparkles,
 } from 'lucide-react';
 import { useSettings } from '../context/SettingsContext';
-import { ChargeLog, DashboardStats, Trip, Vehicle } from '../types/ev';
+import {
+  ActiveChargeSession,
+  ChargeLog,
+  DashboardStats,
+  Trip,
+  Vehicle,
+} from '../types/ev';
 import {
   computeTripMetrics,
   formatCurrency,
@@ -23,10 +30,12 @@ interface DashboardViewProps {
   activeVehicle: Vehicle | undefined;
   charges: ChargeLog[];
   trips: Trip[];
+  activeChargeSession: ActiveChargeSession | null;
   stats: DashboardStats;
   onNavigate: (
     tab: 'dashboard' | 'charges' | 'trips' | 'insights' | 'vehicle' | 'backup'
   ) => void;
+  onFinishActiveCharge: () => void;
   onLoadDemo: () => void;
 }
 
@@ -35,8 +44,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   activeVehicle,
   charges,
   trips,
+  activeChargeSession,
   stats,
   onNavigate,
+  onFinishActiveCharge,
   onLoadDemo,
 }) => {
   const { settings, t, locale, currency } = useSettings();
@@ -131,6 +142,45 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
   return (
     <div className={isCompact ? 'space-y-4' : 'space-y-6'}>
+      {/* Active Charge Session Banner */}
+      {activeChargeSession && (
+        <section className="flex flex-col justify-between gap-4 rounded-xl border border-[var(--accent-soft-border)] bg-[var(--accent-soft-bg)] p-5 sm:flex-row sm:items-center">
+          <div>
+            <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-[var(--accent-text)]">
+              <span className="inline-block h-2 w-2 animate-pulse rounded-full bg-[var(--accent-solid)]" />
+              <span>{t.dashboard.activeChargeLabel}</span>
+              <span aria-hidden="true">·</span>
+              <span className="font-mono-tabular">
+                {formatDateTime(activeChargeSession.startedAt, locale)}
+              </span>
+            </div>
+            <p className="mt-1 font-mono-tabular text-sm font-semibold text-slate-900 dark:text-slate-100">
+              {t.dashboard.activeChargeInitial} {activeChargeSession.startPercent}% ·{' '}
+              {formatNumber(activeChargeSession.odometerKm, 0, locale)} km
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => onNavigate('charges')}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--accent-soft-border)] bg-white px-3.5 py-2 text-xs font-medium text-[var(--accent-text)] transition-colors hover:bg-slate-50 dark:bg-slate-900 dark:hover:bg-slate-800 whitespace-nowrap shrink-0"
+            >
+              <BatteryCharging className="h-3.5 w-3.5" />
+              {t.dashboard.openChargeBtn}
+            </button>
+            <button
+              type="button"
+              onClick={onFinishActiveCharge}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent-solid)] px-3.5 py-2 text-xs font-medium text-[var(--accent-on-solid)] transition-colors hover:bg-[var(--accent-solid-hover)] whitespace-nowrap shrink-0"
+            >
+              <Flag className="h-3.5 w-3.5" />
+              {t.dashboard.finishChargeBtn}
+            </button>
+          </div>
+        </section>
+      )}
+
       {/* Active Trip Banner */}
       {activeTrip && activeTripMetrics && (
         <section className="flex flex-col justify-between gap-4 rounded-xl border border-[var(--accent-soft-border)] bg-[var(--accent-soft-bg)] p-5 sm:flex-row sm:items-center">

@@ -23,7 +23,13 @@ import { VehicleView } from './components/VehicleView';
 import { usePro } from './context/ProContext';
 import { useSettings } from './context/SettingsContext';
 import { useOnlineStatus } from './hooks/useOnlineStatus';
-import { AppData, ChargeLog, Trip, Vehicle } from './types/ev';
+import {
+  ActiveChargeSession,
+  AppData,
+  ChargeLog,
+  Trip,
+  Vehicle,
+} from './types/ev';
 import {
   computeDashboardStats,
   computeInsightsSummary,
@@ -45,6 +51,7 @@ export default function App() {
   const [appData, setAppData] = useState<AppData>(() => loadAppData());
   const [activeTab, setActiveTab] = useState<TabKey>('dashboard');
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [openFinishChargeRequest, setOpenFinishChargeRequest] = useState(false);
   const isOnline = useOnlineStatus();
 
   const isCompact = settings.density === 'compact';
@@ -81,6 +88,16 @@ export default function App() {
       appData.vehicles.find((v) => v.id === appData.activeVehicleId) ||
       appData.vehicles[0],
     [appData.vehicles, appData.activeVehicleId]
+  );
+
+  const activeChargeSession = useMemo(
+    () =>
+      activeVehicle
+        ? (appData.activeCharges || []).find(
+            (ac) => ac.vehicleId === activeVehicle.id
+          ) || null
+        : null,
+    [appData.activeCharges, activeVehicle]
   );
 
   const dashboardStats = useMemo(
@@ -128,6 +145,9 @@ export default function App() {
         activeVehicleId: nextActiveId,
         charges: prev.charges.filter((c) => c.vehicleId !== vehicleId),
         trips: prev.trips.filter((t) => t.vehicleId !== vehicleId),
+        activeCharges: (prev.activeCharges || []).filter(
+          (ac) => ac.vehicleId !== vehicleId
+        ),
       };
     });
   };
@@ -195,12 +215,57 @@ export default function App() {
     }));
   };
 
+  const handleStartChargeSession = (session: ActiveChargeSession) => {
+    setAppData((prev) => {
+      const existing = prev.activeCharges || [];
+      if (existing.some((ac) => ac.vehicleId === session.vehicleId)) {
+        return prev;
+      }
+      return {
+        ...prev,
+        activeCharges: [...existing, session],
+      };
+    });
+  };
+
+  const handleFinishChargeSession = (
+    sessionId: string,
+    finalCharge: ChargeLog
+  ) => {
+    setAppData((prev) => {
+      const vehicle = prev.vehicles.find((v) => v.id === finalCharge.vehicleId);
+      const rawCharges = [...prev.charges, finalCharge];
+      const nextCharges = vehicle
+        ? recalculateVehicleCharges(rawCharges, vehicle)
+        : rawCharges;
+      return {
+        ...prev,
+        charges: nextCharges,
+        activeCharges: (prev.activeCharges || []).filter(
+          (ac) => ac.id !== sessionId
+        ),
+      };
+    });
+  };
+
+  const handleCancelChargeSession = (sessionId: string) => {
+    setAppData((prev) => ({
+      ...prev,
+      activeCharges: (prev.activeCharges || []).filter(
+        (ac) => ac.id !== sessionId
+      ),
+    }));
+  };
+
   const handleDeleteTrip = (tripId: string) => {
     setAppData((prev) => ({
       ...prev,
       trips: prev.trips.filter((t) => t.id !== tripId),
       charges: prev.charges.map((c) =>
         c.tripId === tripId ? { ...c, tripId: null } : c
+      ),
+      activeCharges: (prev.activeCharges || []).map((ac) =>
+        ac.tripId === tripId ? { ...ac, tripId: null } : ac
       ),
     }));
   };
@@ -338,8 +403,17 @@ export default function App() {
                 }
                 className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent-solid)] px-3 py-2 text-xs font-medium text-[var(--accent-on-solid)] transition-colors hover:bg-[var(--accent-solid-hover)] whitespace-nowrap shrink-0 sm:px-4"
               >
-                <Plus className="h-3.5 w-3.5" />
-                {activeVehicle ? t.header.newCharge : t.header.registerVehicle}
+                {activeVehicle && activeChargeSession ? (
+                  <>
+                    <BatteryCharging className="h-3.5 w-3.5" />
+                    {t.header.activeChargeBtn}
+                  </>
+                ) : (
+                  <>
+                    <Plus className="h-3.5 w-3.5" />
+                    {activeVehicle ? t.header.newCharge : t.header.registerVehicle}
+                  </>
+                )}
               </button>
 
               <button
@@ -366,8 +440,13 @@ export default function App() {
                 activeVehicle={activeVehicle}
                 charges={appData.charges}
                 trips={appData.trips}
+                activeChargeSession={activeChargeSession}
                 stats={dashboardStats}
                 onNavigate={setActiveTab}
+                onFinishActiveCharge={() => {
+                  setOpenFinishChargeRequest(true);
+                  setActiveTab('charges');
+                }}
                 onLoadDemo={handleLoadDemo}
               />
             )}
@@ -377,6 +456,14 @@ export default function App() {
                 activeVehicle={activeVehicle}
                 charges={appData.charges}
                 trips={appData.trips}
+                activeChargeSession={activeChargeSession}
+                openFinishModalRequest={openFinishChargeRequest}
+                onConsumeOpenFinishRequest={() =>
+                  setOpenFinishChargeRequest(false)
+                }
+                onStartChargeSession={handleStartChargeSession}
+                onFinishChargeSession={handleFinishChargeSession}
+                onCancelChargeSession={handleCancelChargeSession}
                 onSaveCharge={handleSaveCharge}
                 onDeleteCharge={handleDeleteCharge}
                 onGoToVehicle={() => setActiveTab('vehicle')}
