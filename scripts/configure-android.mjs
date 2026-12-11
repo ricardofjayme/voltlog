@@ -129,6 +129,44 @@ if (fs.existsSync(proguardPath)) {
   fs.writeFileSync(proguardPath, voltlogProguardRules, 'utf8');
 }
 
+// 2c. Write Gradle init script prioritizing Google Maven & Google's Maven Central mirror
+// to avoid Maven Central HTTP 429 rate-limiting on shared CI runners
+const gradleInitScriptPath = path.join(root, 'android/maven-mirror.init.gradle');
+const gradleInitScript = `allprojects {
+    buildscript {
+        repositories {
+            google()
+            maven {
+                name = "GoogleMavenCentralMirror"
+                url = uri("https://maven-central.storage-download.googleapis.com/maven2/")
+            }
+        }
+    }
+    repositories {
+        google()
+        maven {
+            name = "GoogleMavenCentralMirror"
+            url = uri("https://maven-central.storage-download.googleapis.com/maven2/")
+        }
+    }
+}
+`;
+fs.writeFileSync(gradleInitScriptPath, gradleInitScript, 'utf8');
+
+const gradlePropertiesPath = path.join(root, 'android/gradle.properties');
+const httpTimeoutMarker = '# --- VoltLog Gradle HTTP timeouts ---';
+const httpTimeoutProps = `
+${httpTimeoutMarker}
+systemProp.org.gradle.internal.http.connectionTimeout=60000
+systemProp.org.gradle.internal.http.socketTimeout=60000
+`;
+if (fs.existsSync(gradlePropertiesPath)) {
+  const existingGradleProps = fs.readFileSync(gradlePropertiesPath, 'utf8');
+  if (!existingGradleProps.includes(httpTimeoutMarker)) {
+    fs.writeFileSync(gradlePropertiesPath, existingGradleProps + '\n' + httpTimeoutProps, 'utf8');
+  }
+}
+
 // 3. Prepare assets/ for @capacitor/assets (requires >=1024x1024 icons and >=2732x2732 splash)
 const androidAssetsSourceDir = path.join(root, 'store-assets/android-assets');
 fs.mkdirSync(assetsDir, { recursive: true });
