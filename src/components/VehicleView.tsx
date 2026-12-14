@@ -390,6 +390,7 @@ export const VehicleView: React.FC<VehicleViewProps> = ({
               <input
                 id="vehicle-capacity"
                 type="number"
+                inputMode="decimal"
                 step="0.1"
                 min="1"
                 max="500"
@@ -432,6 +433,7 @@ export const VehicleView: React.FC<VehicleViewProps> = ({
               <input
                 id="vehicle-rate"
                 type="number"
+                inputMode="decimal"
                 step="0.01"
                 min="0"
                 value={energyRate}
@@ -454,6 +456,7 @@ export const VehicleView: React.FC<VehicleViewProps> = ({
               <input
                 id="vehicle-odometer"
                 type="number"
+                inputMode="numeric"
                 step="1"
                 min="0"
                 value={initialOdometer}

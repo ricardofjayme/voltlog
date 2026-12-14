@@ -27,6 +27,7 @@ import {
   formatCurrency,
   formatDateTime,
   formatNumber,
+  getChargeAvgKwhPer100Km,
   roundTo,
   sortChargesChronologically,
 } from '../utils/calculations';
@@ -248,11 +249,17 @@ export const ChargesView: React.FC<ChargesViewProps> = ({
       distanceKm = dist >= 0 ? roundTo(dist, 1) : null;
     }
 
+    const avgKwhPer100Km =
+      kwhConsumed !== null && distanceKm !== null && distanceKm > 0
+        ? roundTo((kwhConsumed / distanceKm) * 100, 1)
+        : null;
+
     return {
       kwhAdded,
       kwhConsumed,
       distanceKm,
       pctConsumed,
+      avgKwhPer100Km,
     };
   }, [
     activeVehicle,
@@ -295,10 +302,16 @@ export const ChargesView: React.FC<ChargesViewProps> = ({
       distanceKm = dist >= 0 ? roundTo(dist, 1) : null;
     }
 
+    const avgKwhPer100Km =
+      kwhConsumed !== null && distanceKm !== null && distanceKm > 0
+        ? roundTo((kwhConsumed / distanceKm) * 100, 1)
+        : null;
+
     return {
       kwhAdded,
       kwhConsumed,
       distanceKm,
+      avgKwhPer100Km,
     };
   }, [
     activeVehicle,
@@ -453,7 +466,13 @@ export const ChargesView: React.FC<ChargesViewProps> = ({
         (consumedPct / 100) * activeVehicle.batteryCapacityKwh,
         2
       );
-      summarySuffix = ` · ${formatNumber(consumedKwh, 2, locale)} ${t.charges.savedSummaryConsumed} · ${formatNumber(dist, 0, locale)} ${t.charges.savedSummaryDist}`;
+      const avg100Km =
+        dist > 0 ? roundTo((consumedKwh / dist) * 100, 1) : null;
+      const avgSuffix =
+        avg100Km !== null
+          ? ` · ${formatNumber(avg100Km, 1, locale)} kWh/100km`
+          : '';
+      summarySuffix = ` · ${formatNumber(consumedKwh, 2, locale)} ${t.charges.savedSummaryConsumed} · ${formatNumber(dist, 0, locale)} ${t.charges.savedSummaryDist}${avgSuffix}`;
     }
 
     setSavedBanner(
@@ -858,6 +877,7 @@ export const ChargesView: React.FC<ChargesViewProps> = ({
                 <input
                   id="charge-start-pct"
                   type="number"
+                  inputMode="decimal"
                   step="0.5"
                   min="0"
                   max="100"
@@ -879,6 +899,7 @@ export const ChargesView: React.FC<ChargesViewProps> = ({
                   <input
                     id="charge-end-pct"
                     type="number"
+                    inputMode="decimal"
                     step="0.5"
                     min="0"
                     max="100"
@@ -900,6 +921,7 @@ export const ChargesView: React.FC<ChargesViewProps> = ({
                 <input
                   id="charge-odometer"
                   type="number"
+                  inputMode="decimal"
                   step="0.1"
                   min="0"
                   value={odometerKm}
@@ -1022,6 +1044,7 @@ export const ChargesView: React.FC<ChargesViewProps> = ({
                       <input
                         id="charge-cost"
                         type="number"
+                        inputMode="decimal"
                         step="0.01"
                         min="0"
                         disabled={chargeType === 'free'}
@@ -1170,6 +1193,12 @@ export const ChargesView: React.FC<ChargesViewProps> = ({
                       ? `${formatNumber(preview.distanceKm, 1, locale)} km`
                       : '—'}
                   </p>
+                  {preview?.avgKwhPer100Km !== null &&
+                    preview?.avgKwhPer100Km !== undefined && (
+                      <p className="mt-0.5 font-mono-tabular text-xs font-medium text-[var(--accent-text)]">
+                        {formatNumber(preview.avgKwhPer100Km, 1, locale)} kWh/100km
+                      </p>
+                    )}
                 </div>
               </div>
             )}
@@ -1283,14 +1312,15 @@ export const ChargesView: React.FC<ChargesViewProps> = ({
             <table className="w-full text-left text-sm">
               <thead>
                 <tr className="border-b border-slate-200 text-xs font-medium text-slate-500 dark:border-slate-800 dark:text-slate-400">
-                  <th className="py-2.5 pr-4">{t.charges.colDateLocal}</th>
-                  <th className="py-2.5 px-3 text-right">{t.charges.colOdometer}</th>
-                  <th className="py-2.5 px-3 text-right">{t.charges.colBattery}</th>
-                  <th className="py-2.5 px-3 text-right">{t.charges.colAdded}</th>
-                  <th className="py-2.5 px-3 text-right">{t.charges.colConsumed}</th>
-                  <th className="py-2.5 px-3 text-right">{t.charges.colDistance}</th>
-                  <th className="py-2.5 px-3 text-right">{t.charges.colCost}</th>
-                  <th className="py-2.5 pl-3 text-right">{t.charges.colActions}</th>
+                  <th className="py-2.5 pr-4 whitespace-nowrap">{t.charges.colDateLocal}</th>
+                  <th className="py-2.5 px-3 text-right whitespace-nowrap">{t.charges.colOdometer}</th>
+                  <th className="py-2.5 px-3 text-right whitespace-nowrap">{t.charges.colBattery}</th>
+                  <th className="py-2.5 px-3 text-right whitespace-nowrap">{t.charges.colAdded}</th>
+                  <th className="py-2.5 px-3 text-right whitespace-nowrap">{t.charges.colConsumed}</th>
+                  <th className="py-2.5 px-3 text-right whitespace-nowrap">{t.charges.colDistance}</th>
+                  <th className="py-2.5 px-3 text-right whitespace-nowrap">{t.charges.colAvg100Km}</th>
+                  <th className="py-2.5 px-3 text-right whitespace-nowrap">{t.charges.colCost}</th>
+                  <th className="py-2.5 pl-3 text-right whitespace-nowrap">{t.charges.colActions}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -1298,13 +1328,14 @@ export const ChargesView: React.FC<ChargesViewProps> = ({
                   const linkedTripTitle = c.tripId
                     ? tripNameMap.get(c.tripId)
                     : undefined;
+                  const avg100Km = getChargeAvgKwhPer100Km(c);
                   return (
                     <tr
                       key={c.id}
                       className="hover:bg-slate-50/70 dark:hover:bg-slate-800/50"
                     >
                       <td className="py-3 pr-4">
-                        <div className="font-medium text-slate-900 dark:text-slate-100">
+                        <div className="font-medium text-slate-900 dark:text-slate-100 whitespace-nowrap">
                           {formatDateTime(c.timestamp, locale)}
                         </div>
                         <div className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
@@ -1333,28 +1364,33 @@ export const ChargesView: React.FC<ChargesViewProps> = ({
                           )}
                         </div>
                       </td>
-                      <td className="py-3 px-3 text-right font-mono-tabular text-slate-700 dark:text-slate-300">
+                      <td className="py-3 px-3 text-right font-mono-tabular whitespace-nowrap text-slate-700 dark:text-slate-300">
                         {formatNumber(c.odometerKm, 0, locale)} km
                       </td>
-                      <td className="py-3 px-3 text-right font-mono-tabular text-slate-700 dark:text-slate-300">
+                      <td className="py-3 px-3 text-right font-mono-tabular whitespace-nowrap text-slate-700 dark:text-slate-300">
                         {c.startPercent}% → {c.endPercent}%
                       </td>
-                      <td className="py-3 px-3 text-right font-mono-tabular font-medium text-[var(--accent-text)]">
+                      <td className="py-3 px-3 text-right font-mono-tabular font-medium whitespace-nowrap text-[var(--accent-text)]">
                         +{formatNumber(c.kwhAdded, 2, locale)} kWh
                       </td>
-                      <td className="py-3 px-3 text-right font-mono-tabular text-slate-700 dark:text-slate-300">
+                      <td className="py-3 px-3 text-right font-mono-tabular whitespace-nowrap text-slate-700 dark:text-slate-300">
                         {c.kwhConsumedSinceLast !== null
                           ? `${formatNumber(c.kwhConsumedSinceLast, 2, locale)} kWh`
                           : c.skipPreviousInterval
                           ? t.charges.tableBaseReset
                           : t.common.base}
                       </td>
-                      <td className="py-3 px-3 text-right font-mono-tabular text-slate-700 dark:text-slate-300">
+                      <td className="py-3 px-3 text-right font-mono-tabular whitespace-nowrap text-slate-700 dark:text-slate-300">
                         {c.distanceSinceLastKm !== null
                           ? `${formatNumber(c.distanceSinceLastKm, 1, locale)} km`
                           : '—'}
                       </td>
-                      <td className="py-3 px-3 text-right font-mono-tabular text-slate-600 dark:text-slate-400">
+                      <td className="py-3 px-3 text-right font-mono-tabular font-medium whitespace-nowrap text-slate-900 dark:text-slate-100">
+                        {avg100Km !== null
+                          ? `${formatNumber(avg100Km, 1, locale)} kWh/100km`
+                          : '—'}
+                      </td>
+                      <td className="py-3 px-3 text-right font-mono-tabular whitespace-nowrap text-slate-600 dark:text-slate-400">
                         {c.cost !== null && c.cost !== undefined
                           ? formatCurrency(c.cost, locale, currency)
                           : '—'}
@@ -1448,6 +1484,7 @@ export const ChargesView: React.FC<ChargesViewProps> = ({
                 <input
                   id="finish-charge-end-pct"
                   type="number"
+                  inputMode="decimal"
                   step="0.5"
                   min={activeChargeSession.startPercent}
                   max="100"
@@ -1459,16 +1496,41 @@ export const ChargesView: React.FC<ChargesViewProps> = ({
                 />
               </div>
 
-              <div className="rounded-lg border border-slate-200 bg-slate-50/70 px-3.5 py-3 dark:border-slate-800 dark:bg-slate-800/50">
-                <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                  {t.charges.previewAdded}
-                </p>
-                <p className="mt-0.5 font-mono-tabular text-base font-semibold text-[var(--accent-text)]">
-                  {finishPreview?.kwhAdded !== null &&
-                  finishPreview?.kwhAdded !== undefined
-                    ? `+${formatNumber(finishPreview.kwhAdded, 2, locale)} kWh`
-                    : '—'}
-                </p>
+              <div
+                className={`grid grid-cols-1 gap-3 rounded-lg border border-slate-200 bg-slate-50/70 px-3.5 py-3 dark:border-slate-800 dark:bg-slate-800/50 ${
+                  finishPreview?.avgKwhPer100Km !== null &&
+                  finishPreview?.avgKwhPer100Km !== undefined
+                    ? 'sm:grid-cols-2'
+                    : ''
+                }`}
+              >
+                <div>
+                  <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                    {t.charges.previewAdded}
+                  </p>
+                  <p className="mt-0.5 font-mono-tabular text-base font-semibold text-[var(--accent-text)]">
+                    {finishPreview?.kwhAdded !== null &&
+                    finishPreview?.kwhAdded !== undefined
+                      ? `+${formatNumber(finishPreview.kwhAdded, 2, locale)} kWh`
+                      : '—'}
+                  </p>
+                </div>
+                {finishPreview?.avgKwhPer100Km !== null &&
+                  finishPreview?.avgKwhPer100Km !== undefined && (
+                    <div>
+                      <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                        {t.charges.previewAvg100Km}
+                      </p>
+                      <p className="mt-0.5 font-mono-tabular text-base font-semibold text-slate-900 dark:text-slate-100">
+                        {formatNumber(finishPreview.avgKwhPer100Km, 1, locale)}{' '}
+                        kWh/100km
+                      </p>
+                      <p className="mt-0.5 font-mono-tabular text-[11px] text-slate-500 dark:text-slate-400">
+                        {formatNumber(finishPreview.kwhConsumed, 2, locale)} kWh ·{' '}
+                        {formatNumber(finishPreview.distanceKm, 1, locale)} km
+                      </p>
+                    </div>
+                  )}
               </div>
 
               <div className="border-t border-slate-100 pt-3 dark:border-slate-800">
@@ -1539,6 +1601,7 @@ export const ChargesView: React.FC<ChargesViewProps> = ({
                         <input
                           id="finish-charge-cost"
                           type="number"
+                          inputMode="decimal"
                           step="0.01"
                           min="0"
                           disabled={finishChargeType === 'free'}

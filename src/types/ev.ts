@@ -108,6 +108,7 @@ export interface DashboardStats {
   totalCost: number;
   avgCostPer100Km: number | null;
   last6Months: MonthlyStat[];
+  last12Months: MonthlyStat[];
   chargeTypeBreakdown: Array<{
     type: ChargeType;
     label: string;

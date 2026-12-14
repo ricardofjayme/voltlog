@@ -4,19 +4,24 @@ import { MonthlyStat } from '../types/ev';
 import { formatNumber } from '../utils/calculations';
 
 interface MonthlyConsumptionChartProps {
-  months: MonthlyStat[];
+  months6: MonthlyStat[];
+  months12: MonthlyStat[];
 }
 
 type ChartMetric = 'consumed' | 'comparison' | 'distance';
+type ChartPeriod = 6 | 12;
 
 export const MonthlyConsumptionChart: React.FC<MonthlyConsumptionChartProps> = ({
-  months,
+  months6,
+  months12,
 }) => {
   const { settings, t, locale } = useSettings();
   const [metric, setMetric] = useState<ChartMetric>('consumed');
+  const [periodMonths, setPeriodMonths] = useState<ChartPeriod>(6);
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
   const isCompact = settings.density === 'compact';
 
+  const months = periodMonths === 12 ? months12 : months6;
   const hasAnyData = months.some(
     (m) => m.consumedKwh > 0 || m.addedKwh > 0 || m.distanceKm > 0
   );
@@ -67,40 +72,79 @@ export const MonthlyConsumptionChart: React.FC<MonthlyConsumptionChartProps> = (
           </p>
         </div>
 
-        <div className="inline-flex max-w-full flex-wrap items-center gap-1 self-start rounded-lg bg-slate-100 p-1 dark:bg-slate-800 sm:flex-nowrap">
-          <button
-            type="button"
-            onClick={() => setMetric('consumed')}
-            className={`rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 sm:px-3 ${
-              metric === 'consumed'
-                ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-700 dark:text-slate-100'
-                : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
-            }`}
+        <div className="flex flex-wrap items-center gap-2 self-start sm:justify-end">
+          <div
+            role="group"
+            aria-label={t.chart.title}
+            className="inline-flex items-center gap-1 rounded-lg bg-slate-100 p-1 dark:bg-slate-800"
           >
-            {t.chart.tabConsumed}
-          </button>
-          <button
-            type="button"
-            onClick={() => setMetric('comparison')}
-            className={`rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 sm:px-3 ${
-              metric === 'comparison'
-                ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-700 dark:text-slate-100'
-                : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
-            }`}
-          >
-            {t.chart.tabComparison}
-          </button>
-          <button
-            type="button"
-            onClick={() => setMetric('distance')}
-            className={`rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 sm:px-3 ${
-              metric === 'distance'
-                ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-700 dark:text-slate-100'
-                : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
-            }`}
-          >
-            {t.chart.tabDistance}
-          </button>
+            <button
+              type="button"
+              onClick={() => {
+                setPeriodMonths(6);
+                setHoveredIdx(null);
+              }}
+              aria-pressed={periodMonths === 6}
+              className={`rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 sm:px-3 ${
+                periodMonths === 6
+                  ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-700 dark:text-slate-100'
+                  : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
+              }`}
+            >
+              {t.chart.period6Months}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setPeriodMonths(12);
+                setHoveredIdx(null);
+              }}
+              aria-pressed={periodMonths === 12}
+              className={`rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 sm:px-3 ${
+                periodMonths === 12
+                  ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-700 dark:text-slate-100'
+                  : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
+              }`}
+            >
+              {t.chart.period12Months}
+            </button>
+          </div>
+
+          <div className="inline-flex max-w-full flex-wrap items-center gap-1 rounded-lg bg-slate-100 p-1 dark:bg-slate-800 sm:flex-nowrap">
+            <button
+              type="button"
+              onClick={() => setMetric('consumed')}
+              className={`rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 sm:px-3 ${
+                metric === 'consumed'
+                  ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-700 dark:text-slate-100'
+                  : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
+              }`}
+            >
+              {t.chart.tabConsumed}
+            </button>
+            <button
+              type="button"
+              onClick={() => setMetric('comparison')}
+              className={`rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 sm:px-3 ${
+                metric === 'comparison'
+                  ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-700 dark:text-slate-100'
+                  : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
+              }`}
+            >
+              {t.chart.tabComparison}
+            </button>
+            <button
+              type="button"
+              onClick={() => setMetric('distance')}
+              className={`rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 sm:px-3 ${
+                metric === 'distance'
+                  ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-700 dark:text-slate-100'
+                  : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
+              }`}
+            >
+              {t.chart.tabDistance}
+            </button>
+          </div>
         </div>
       </div>
 
@@ -119,8 +163,8 @@ export const MonthlyConsumptionChart: React.FC<MonthlyConsumptionChartProps> = (
             {/* Horizontal grid lines */}
             <div className="pointer-events-none absolute inset-0 flex flex-col justify-between pb-7">
               {[...gridTicks].reverse().map((tick, i) => (
-                <div key={i} className="flex items-center gap-3">
-                  <span className="w-11 text-right font-mono-tabular text-[11px] text-slate-400 dark:text-slate-500">
+                <div key={i} className="flex items-center gap-2 sm:gap-3">
+                  <span className="w-9 text-right font-mono-tabular text-[11px] text-slate-400 dark:text-slate-500 sm:w-11">
                     {tick}
                   </span>
                   <div className="h-px flex-1 bg-slate-100 dark:bg-slate-800" />
@@ -129,7 +173,11 @@ export const MonthlyConsumptionChart: React.FC<MonthlyConsumptionChartProps> = (
             </div>
 
             {/* Bars area */}
-            <div className="relative flex h-full items-end gap-2 pl-14 pb-7 sm:gap-4">
+            <div
+              className={`relative flex h-full items-end pl-11 pb-7 sm:pl-14 ${
+                periodMonths === 12 ? 'gap-1 sm:gap-2.5' : 'gap-2 sm:gap-4'
+              }`}
+            >
               {months.map((m, idx) => {
                 const primaryVal =
                   metric === 'distance' ? m.distanceKm : m.consumedKwh;
@@ -148,24 +196,36 @@ export const MonthlyConsumptionChart: React.FC<MonthlyConsumptionChartProps> = (
                     onClick={() =>
                       setHoveredIdx(hoveredIdx === idx ? null : idx)
                     }
-                    className="group relative flex h-full flex-1 flex-col items-center justify-end focus:outline-none"
+                    className="group relative flex h-full min-w-0 flex-1 flex-col items-center justify-end focus:outline-none"
                     aria-label={`${m.fullLabel}: ${formatNumber(m.consumedKwh, 1, locale)} ${t.chart.consumedUnit}`}
                   >
                     {/* Value above bar */}
                     <span
-                      className={`mb-1.5 font-mono-tabular text-[11px] transition-opacity ${
+                      className={`mb-1.5 font-mono-tabular transition-opacity ${
+                        periodMonths === 12
+                          ? 'text-[9px] leading-none sm:text-[11px]'
+                          : 'text-[11px]'
+                      } ${
                         isHovered || primaryVal > 0
                           ? 'text-slate-700 opacity-100 dark:text-slate-200'
                           : 'text-slate-400 opacity-0 dark:text-slate-500'
                       }`}
                     >
                       {primaryVal > 0
-                        ? formatNumber(primaryVal, metric === 'distance' ? 0 : 1, locale)
+                        ? formatNumber(
+                            primaryVal,
+                            metric === 'distance' || periodMonths === 12 ? 0 : 1,
+                            locale
+                          )
                         : '0'}
                     </span>
 
                     {/* Bar group */}
-                    <div className="flex h-[calc(100%-24px)] w-full max-w-[68px] items-end justify-center gap-1.5">
+                    <div
+                      className={`flex h-[calc(100%-24px)] w-full max-w-[68px] items-end justify-center ${
+                        periodMonths === 12 ? 'gap-0.5 sm:gap-1' : 'gap-1.5'
+                      }`}
+                    >
                       <div
                         style={{
                           height: `${Math.max(primaryVal > 0 ? 4 : 1, primaryPct)}%`,
@@ -200,7 +260,11 @@ export const MonthlyConsumptionChart: React.FC<MonthlyConsumptionChartProps> = (
 
                     {/* X-axis label */}
                     <span
-                      className={`absolute -bottom-6 text-xs font-medium transition-colors ${
+                      className={`absolute -bottom-6 font-medium transition-colors ${
+                        periodMonths === 12
+                          ? 'text-[10px] sm:text-xs'
+                          : 'text-xs'
+                      } ${
                         isHovered
                           ? 'text-slate-900 dark:text-slate-100'
                           : 'text-slate-500 dark:text-slate-400'

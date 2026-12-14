@@ -136,6 +136,25 @@ export function recalculateVehicleCharges(
   return [...otherCharges, ...updatedVehicleCharges];
 }
 
+export function getChargeAvgKwhPer100Km(charge: {
+  skipPreviousInterval?: boolean;
+  kwhConsumedSinceLast: number | null;
+  distanceSinceLastKm: number | null;
+}): number | null {
+  if (
+    charge.skipPreviousInterval ||
+    charge.kwhConsumedSinceLast === null ||
+    charge.distanceSinceLastKm === null ||
+    charge.distanceSinceLastKm <= 0
+  ) {
+    return null;
+  }
+  return roundTo(
+    (charge.kwhConsumedSinceLast / charge.distanceSinceLastKm) * 100,
+    1
+  );
+}
+
 export interface ChargeIntervalAnomaly {
   reason: 'battery_not_lower' | 'low_consumption';
   distanceKm: number;
@@ -390,12 +409,12 @@ export function computeDashboardStats(
       ? roundTo((totalCost / totalDistanceKm) * 100, 2)
       : null;
 
-  // Build last 6 months window
+  // Build last 12 months window (last 6 months is the trailing slice)
   const now = new Date();
   const monthsMap = new Map<string, MonthlyStat>();
-  const last6Months: MonthlyStat[] = [];
+  const last12Months: MonthlyStat[] = [];
 
-  for (let i = 5; i >= 0; i--) {
+  for (let i = 11; i >= 0; i--) {
     const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
     const monthKey = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
     const shortMonth = new Intl.DateTimeFormat(locale, { month: 'short' })
@@ -417,7 +436,7 @@ export function computeDashboardStats(
       totalCost: 0,
     };
     monthsMap.set(monthKey, stat);
-    last6Months.push(stat);
+    last12Months.push(stat);
   }
 
   for (const c of charges) {
@@ -454,6 +473,8 @@ export function computeDashboardStats(
       }
     }
   }
+
+  const last6Months = last12Months.slice(-6);
 
   const activeMonths = last6Months.filter(
     (m) => m.consumedKwh > 0 || m.addedKwh > 0
@@ -497,6 +518,7 @@ export function computeDashboardStats(
     totalCost,
     avgCostPer100Km,
     last6Months,
+    last12Months,
     chargeTypeBreakdown,
   };
 }

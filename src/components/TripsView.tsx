@@ -393,6 +393,7 @@ export const TripsView: React.FC<TripsViewProps> = ({
                 <input
                   id="trip-end-odo"
                   type="number"
+                  inputMode="decimal"
                   step="0.1"
                   min={activeTrip.startOdometerKm}
                   value={endOdometer}
@@ -412,6 +413,7 @@ export const TripsView: React.FC<TripsViewProps> = ({
                 <input
                   id="trip-end-pct"
                   type="number"
+                  inputMode="decimal"
                   step="0.5"
                   min="0"
                   max="100"
@@ -544,6 +546,7 @@ export const TripsView: React.FC<TripsViewProps> = ({
                 <input
                   id="trip-start-odo"
                   type="number"
+                  inputMode="decimal"
                   step="0.1"
                   min="0"
                   value={startOdometer}
@@ -563,6 +566,7 @@ export const TripsView: React.FC<TripsViewProps> = ({
                 <input
                   id="trip-start-pct"
                   type="number"
+                  inputMode="decimal"
                   step="0.5"
                   min="0"
                   max="100"
@@ -601,6 +605,7 @@ export const TripsView: React.FC<TripsViewProps> = ({
                 <input
                   id="trip-planned-km"
                   type="number"
+                  inputMode="numeric"
                   step="1"
                   min="1"
                   value={plannedDistance}
@@ -623,6 +628,7 @@ export const TripsView: React.FC<TripsViewProps> = ({
                 <input
                   id="trip-safety-reserve"
                   type="number"
+                  inputMode="numeric"
                   step="1"
                   min="0"
                   max="50"

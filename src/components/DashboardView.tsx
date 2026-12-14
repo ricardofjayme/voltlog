@@ -21,6 +21,7 @@ import {
   formatCurrency,
   formatDateTime,
   formatNumber,
+  getChargeAvgKwhPer100Km,
   sortChargesChronologically,
 } from '../utils/calculations';
 import { MonthlyConsumptionChart } from './MonthlyConsumptionChart';
@@ -291,8 +292,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
       </section>
 
-      {/* 6-Month Consumption Chart */}
-      <MonthlyConsumptionChart months={stats.last6Months} />
+      {/* Monthly Consumption Chart */}
+      <MonthlyConsumptionChart
+        months6={stats.last6Months}
+        months12={stats.last12Months}
+      />
 
       {/* Recent Charges + Charge Breakdown / Trips */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
@@ -341,50 +345,59 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <table className="w-full text-left text-sm">
                 <thead>
                   <tr className="border-b border-slate-200 text-xs font-medium text-slate-500 dark:border-slate-800 dark:text-slate-400">
-                    <th className="py-2.5 pr-4">{t.dashboard.colDate}</th>
-                    <th className="py-2.5 px-3 text-right">{t.dashboard.colBattery}</th>
-                    <th className="py-2.5 px-3 text-right">{t.dashboard.colAdded}</th>
-                    <th className="py-2.5 px-3 text-right">{t.dashboard.colConsumed}</th>
-                    <th className="py-2.5 pl-3 text-right">{t.dashboard.colDistance}</th>
+                    <th className="py-2.5 pr-4 whitespace-nowrap">{t.dashboard.colDate}</th>
+                    <th className="py-2.5 px-3 text-right whitespace-nowrap">{t.dashboard.colBattery}</th>
+                    <th className="py-2.5 px-3 text-right whitespace-nowrap">{t.dashboard.colAdded}</th>
+                    <th className="py-2.5 px-3 text-right whitespace-nowrap">{t.dashboard.colConsumed}</th>
+                    <th className="py-2.5 px-3 text-right whitespace-nowrap">{t.dashboard.colDistance}</th>
+                    <th className="py-2.5 pl-3 text-right whitespace-nowrap">{t.dashboard.colAvg100Km}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                  {recentCharges.map((c) => (
-                    <tr key={c.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/50">
-                      <td className="py-3 pr-4">
-                        <div className="font-medium text-slate-800 dark:text-slate-200">
-                          {formatDateTime(c.timestamp, locale)}
-                        </div>
-                        <div className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                          <span className="font-mono-tabular">
-                            {formatNumber(c.odometerKm, 0, locale)} km
-                          </span>
-                          {c.chargeType && (
-                            <>
-                              <span className="mx-1.5" aria-hidden="true">·</span>
-                              <span>{t.chargeTypes[c.chargeType]}</span>
-                            </>
-                          )}
-                        </div>
-                      </td>
-                      <td className="py-3 px-3 text-right font-mono-tabular text-slate-700 dark:text-slate-300">
-                        {c.startPercent}% → {c.endPercent}%
-                      </td>
-                      <td className="py-3 px-3 text-right font-mono-tabular font-medium text-[var(--accent-text)]">
-                        +{formatNumber(c.kwhAdded, 1, locale)} kWh
-                      </td>
-                      <td className="py-3 px-3 text-right font-mono-tabular text-slate-700 dark:text-slate-300">
-                        {c.kwhConsumedSinceLast !== null
-                          ? `${formatNumber(c.kwhConsumedSinceLast, 1, locale)} kWh`
-                          : t.common.base}
-                      </td>
-                      <td className="py-3 pl-3 text-right font-mono-tabular text-slate-700 dark:text-slate-300">
-                        {c.distanceSinceLastKm !== null
-                          ? `${formatNumber(c.distanceSinceLastKm, 0, locale)} km`
-                          : '—'}
-                      </td>
-                    </tr>
-                  ))}
+                  {recentCharges.map((c) => {
+                    const avg100Km = getChargeAvgKwhPer100Km(c);
+                    return (
+                      <tr key={c.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/50">
+                        <td className="py-3 pr-4">
+                          <div className="font-medium text-slate-800 dark:text-slate-200 whitespace-nowrap">
+                            {formatDateTime(c.timestamp, locale)}
+                          </div>
+                          <div className="mt-0.5 text-xs text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                            <span className="font-mono-tabular">
+                              {formatNumber(c.odometerKm, 0, locale)} km
+                            </span>
+                            {c.chargeType && (
+                              <>
+                                <span className="mx-1.5" aria-hidden="true">·</span>
+                                <span>{t.chargeTypes[c.chargeType]}</span>
+                              </>
+                            )}
+                          </div>
+                        </td>
+                        <td className="py-3 px-3 text-right font-mono-tabular whitespace-nowrap text-slate-700 dark:text-slate-300">
+                          {c.startPercent}% → {c.endPercent}%
+                        </td>
+                        <td className="py-3 px-3 text-right font-mono-tabular font-medium whitespace-nowrap text-[var(--accent-text)]">
+                          +{formatNumber(c.kwhAdded, 1, locale)} kWh
+                        </td>
+                        <td className="py-3 px-3 text-right font-mono-tabular whitespace-nowrap text-slate-700 dark:text-slate-300">
+                          {c.kwhConsumedSinceLast !== null
+                            ? `${formatNumber(c.kwhConsumedSinceLast, 1, locale)} kWh`
+                            : t.common.base}
+                        </td>
+                        <td className="py-3 px-3 text-right font-mono-tabular whitespace-nowrap text-slate-700 dark:text-slate-300">
+                          {c.distanceSinceLastKm !== null
+                            ? `${formatNumber(c.distanceSinceLastKm, 0, locale)} km`
+                            : '—'}
+                        </td>
+                        <td className="py-3 pl-3 text-right font-mono-tabular font-medium whitespace-nowrap text-slate-900 dark:text-slate-100">
+                          {avg100Km !== null
+                            ? `${formatNumber(avg100Km, 1, locale)} kWh/100km`
+                            : '—'}
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>

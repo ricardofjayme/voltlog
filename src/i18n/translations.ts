@@ -146,6 +146,7 @@ export interface Translations {
     colAdded: string;
     colConsumed: string;
     colDistance: string;
+    colAvg100Km: string;
     sourcesAndTrips: string;
     sourcesEmpty: string;
     recentCompletedTrips: string;
@@ -154,6 +155,8 @@ export interface Translations {
   };
   chart: {
     title: string;
+    period6Months: string;
+    period12Months: string;
     hoverHint: string;
     consumedUnit: string;
     chargedUnit: string;
@@ -235,6 +238,7 @@ export interface Translations {
     previewAdded: string;
     previewConsumed: string;
     previewDistance: string;
+    previewAvg100Km: string;
     firstRecordBase: string;
     updateBtn: string;
     saveBtn: string;
@@ -252,6 +256,7 @@ export interface Translations {
     colAdded: string;
     colConsumed: string;
     colDistance: string;
+    colAvg100Km: string;
     colCost: string;
     colActions: string;
     tripPrefix: string;
@@ -604,6 +609,7 @@ export const TRANSLATIONS: Record<AppLanguage, Translations> = {
       colAdded: 'Adicionado',
       colConsumed: 'Consumido',
       colDistance: 'Distância',
+      colAvg100Km: 'Média / 100 KM',
       sourcesAndTrips: 'Fontes de recarga & viagens',
       sourcesEmpty:
         'Quando você registrar recargas, verá aqui a proporção entre carregador residencial, wallbox e eletroposto rápido.',
@@ -612,14 +618,16 @@ export const TRANSLATIONS: Record<AppLanguage, Translations> = {
       noCompletedTrips: 'Nenhuma viagem concluída ainda.',
     },
     chart: {
-      title: 'Consumo mensal (últimos 6 meses)',
+      title: 'Consumo mensal',
+      period6Months: '6 meses',
+      period12Months: '12 meses',
       hoverHint: 'Passe o mouse ou toque em um mês para ver o detalhamento',
       consumedUnit: 'kWh consumidos',
       chargedUnit: 'kWh recarregados',
       tabConsumed: 'Consumo (kWh)',
       tabComparison: 'Consumo vs. Recarga',
       tabDistance: 'Distância (km)',
-      emptyTitle: 'Ainda não há histórico nos últimos 6 meses',
+      emptyTitle: 'Ainda não há histórico neste período',
       emptyDesc:
         'A partir da segunda recarga registrada ou ao encerrar sua primeira viagem, o gráfico exibirá a evolução mensal automaticamente.',
       legendConsumed: 'Energia consumida (kWh)',
@@ -700,6 +708,7 @@ export const TRANSLATIONS: Record<AppLanguage, Translations> = {
       previewAdded: 'Prévia: kWh adicionados',
       previewConsumed: 'Prévia: kWh consumidos desde a última',
       previewDistance: 'Prévia: distância percorrida',
+      previewAvg100Km: 'Consumo médio do trecho',
       firstRecordBase: '1º registro (base)',
       updateBtn: 'Atualizar recarga',
       saveBtn: 'Salvar recarga',
@@ -718,6 +727,7 @@ export const TRANSLATIONS: Record<AppLanguage, Translations> = {
       colAdded: 'Adicionado',
       colConsumed: 'Consumido',
       colDistance: 'Distância',
+      colAvg100Km: 'Média / 100 KM',
       colCost: 'Custo',
       colActions: 'Ações',
       tripPrefix: 'Viagem:',
@@ -1095,6 +1105,7 @@ export const TRANSLATIONS: Record<AppLanguage, Translations> = {
       colAdded: 'Added',
       colConsumed: 'Consumed',
       colDistance: 'Distance',
+      colAvg100Km: 'Avg / 100 KM',
       sourcesAndTrips: 'Charging sources & trips',
       sourcesEmpty:
         'Once you log charges, you will see the split across home AC, wallbox, and DC fast chargers.',
@@ -1103,14 +1114,16 @@ export const TRANSLATIONS: Record<AppLanguage, Translations> = {
       noCompletedTrips: 'No completed trips yet.',
     },
     chart: {
-      title: 'Monthly consumption (last 6 months)',
+      title: 'Monthly consumption',
+      period6Months: '6 months',
+      period12Months: '12 months',
       hoverHint: 'Hover or tap a month to view details',
       consumedUnit: 'kWh consumed',
       chargedUnit: 'kWh charged',
       tabConsumed: 'Consumed (kWh)',
       tabComparison: 'Consumed vs. Charged',
       tabDistance: 'Distance (km)',
-      emptyTitle: 'No history in the last 6 months yet',
+      emptyTitle: 'No history in this period yet',
       emptyDesc:
         'After your second charge log or first completed trip, the chart will display monthly trends automatically.',
       legendConsumed: 'Energy consumed (kWh)',
@@ -1191,6 +1204,7 @@ export const TRANSLATIONS: Record<AppLanguage, Translations> = {
       previewAdded: 'Preview: kWh added',
       previewConsumed: 'Preview: kWh consumed since last',
       previewDistance: 'Preview: distance driven',
+      previewAvg100Km: 'Interval avg consumption',
       firstRecordBase: '1st record (baseline)',
       updateBtn: 'Update charge',
       saveBtn: 'Save charge',
@@ -1208,6 +1222,7 @@ export const TRANSLATIONS: Record<AppLanguage, Translations> = {
       colAdded: 'Added',
       colConsumed: 'Consumed',
       colDistance: 'Distance',
+      colAvg100Km: 'Avg / 100 KM',
       colCost: 'Cost',
       colActions: 'Actions',
       tripPrefix: 'Trip:',
@@ -1584,6 +1599,7 @@ export const TRANSLATIONS: Record<AppLanguage, Translations> = {
       colAdded: 'Añadido',
       colConsumed: 'Consumido',
       colDistance: 'Distancia',
+      colAvg100Km: 'Media / 100 KM',
       sourcesAndTrips: 'Fuentes de carga y viajes',
       sourcesEmpty:
         'Cuando registres cargas, verás aquí la proporción entre cargador doméstico, wallbox y carga rápida.',
@@ -1592,14 +1608,16 @@ export const TRANSLATIONS: Record<AppLanguage, Translations> = {
       noCompletedTrips: 'Aún no hay viajes finalizados.',
     },
     chart: {
-      title: 'Consumo mensual (últimos 6 meses)',
+      title: 'Consumo mensual',
+      period6Months: '6 meses',
+      period12Months: '12 meses',
       hoverHint: 'Pasa el cursor o toca un mes para ver el detalle',
       consumedUnit: 'kWh consumidos',
       chargedUnit: 'kWh cargados',
       tabConsumed: 'Consumo (kWh)',
       tabComparison: 'Consumo vs. Carga',
       tabDistance: 'Distancia (km)',
-      emptyTitle: 'Sin historial en los últimos 6 meses',
+      emptyTitle: 'Sin historial en este período',
       emptyDesc:
         'A partir de la segunda carga registrada o al finalizar tu primer viaje, el gráfico mostrará la evolución mensual.',
       legendConsumed: 'Energía consumida (kWh)',
@@ -1680,6 +1698,7 @@ export const TRANSLATIONS: Record<AppLanguage, Translations> = {
       previewAdded: 'Vista previa: kWh añadidos',
       previewConsumed: 'Vista previa: kWh consumidos desde la última',
       previewDistance: 'Vista previa: distancia recorrida',
+      previewAvg100Km: 'Consumo medio del tramo',
       firstRecordBase: '1.er registro (base)',
       updateBtn: 'Actualizar carga',
       saveBtn: 'Guardar carga',
@@ -1698,6 +1717,7 @@ export const TRANSLATIONS: Record<AppLanguage, Translations> = {
       colAdded: 'Añadido',
       colConsumed: 'Consumido',
       colDistance: 'Distancia',
+      colAvg100Km: 'Media / 100 KM',
       colCost: 'Costo',
       colActions: 'Acciones',
       tripPrefix: 'Viaje:',

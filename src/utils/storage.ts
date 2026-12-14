@@ -2,7 +2,11 @@ import { Capacitor } from '@capacitor/core';
 import { Directory, Encoding, Filesystem } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
 import { ActiveChargeSession, AppData, ChargeLog, Trip, Vehicle } from '../types/ev';
-import { CHARGE_TYPE_LABELS, recalculateVehicleCharges } from './calculations';
+import {
+  CHARGE_TYPE_LABELS,
+  getChargeAvgKwhPer100Km,
+  recalculateVehicleCharges,
+} from './calculations';
 
 const STORAGE_KEY = 'voltlog_app_data_v1';
 
@@ -187,6 +191,7 @@ export async function exportChargesCsv(
     'kWh Adicionados',
     'kWh Consumidos desde Última',
     'Distância desde Última (km)',
+    'Consumo Médio (kWh/100km)',
     'Tipo Carregador',
     'Custo (R$)',
     'Viagem Vinculada',
@@ -205,6 +210,7 @@ export async function exportChargesCsv(
   const rows = charges.map((c) => {
     const v = vehicleMap.get(c.vehicleId);
     const t = c.tripId ? tripMap.get(c.tripId) : undefined;
+    const avg100Km = getChargeAvgKwhPer100Km(c);
     return [
       c.timestamp,
       v ? `${v.brand} ${v.model}` : c.vehicleId,
@@ -214,6 +220,7 @@ export async function exportChargesCsv(
       c.kwhAdded,
       c.kwhConsumedSinceLast ?? '',
       c.distanceSinceLastKm ?? '',
+      avg100Km ?? '',
       c.chargeType ? CHARGE_TYPE_LABELS[c.chargeType] : '',
       c.cost ?? '',
       t ? t.title : '',
