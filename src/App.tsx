@@ -30,11 +30,15 @@ import {
   Trip,
   Vehicle,
 } from './types/ev';
+import { syncAndroidWidgetSummary } from './services/widgetSync';
 import {
   computeDashboardStats,
   computeInsightsSummary,
+  formatDateTime,
   formatNumber,
+  getChargeAvgKwhPer100Km,
   recalculateVehicleCharges,
+  sortChargesChronologically,
 } from './utils/calculations';
 import {
   createEmptyAppData,
@@ -116,6 +120,76 @@ export default function App() {
       ),
     [activeVehicle, appData.charges, appData.trips, settings.language]
   );
+
+  useEffect(() => {
+    if (!activeVehicle) {
+      void syncAndroidWidgetSummary({
+        vehicleName: t.widget.noVehicle,
+        overallLabel: t.widget.overallLabel,
+        overallValue: '—',
+        lastChargeLabel: t.widget.lastChargeLabel,
+        lastChargeDate: t.widget.noCharges,
+        lastChargePartial: '—',
+        statusBadge: t.widget.idleBadge,
+        statusDetail: t.widget.idleDetail,
+        isCharging: false,
+      });
+      return;
+    }
+
+    const vehicleCharges = sortChargesChronologically(
+      appData.charges.filter((c) => c.vehicleId === activeVehicle.id)
+    );
+    const lastCharge =
+      vehicleCharges.length > 0
+        ? vehicleCharges[vehicleCharges.length - 1]
+        : null;
+    const lastPartialAvg = lastCharge
+      ? getChargeAvgKwhPer100Km(lastCharge)
+      : null;
+
+    const overallValue =
+      dashboardStats.avgKwhPer100Km !== null
+        ? `${formatNumber(dashboardStats.avgKwhPer100Km, 1, locale)} kWh/100km`
+        : '—';
+
+    const lastChargeDate = lastCharge
+      ? formatDateTime(lastCharge.timestamp, locale)
+      : t.widget.noCharges;
+
+    const lastChargePartial = !lastCharge
+      ? '—'
+      : lastPartialAvg !== null
+      ? `${t.widget.partialPrefix} ${formatNumber(lastPartialAvg, 1, locale)} kWh/100km`
+      : `${t.widget.partialPrefix} ${t.widget.baseLabel}`;
+
+    const isCharging = Boolean(activeChargeSession);
+    const statusBadge = isCharging
+      ? t.widget.chargingBadge
+      : t.widget.idleBadge;
+    const statusDetail = activeChargeSession
+      ? `${t.widget.chargingDetailPrefix} ${activeChargeSession.startPercent}% · ${formatNumber(activeChargeSession.odometerKm, 0, locale)} km`
+      : t.widget.idleDetail;
+
+    void syncAndroidWidgetSummary({
+      vehicleName: `${activeVehicle.brand} ${activeVehicle.model}`,
+      overallLabel: t.widget.overallLabel,
+      overallValue,
+      lastChargeLabel: t.widget.lastChargeLabel,
+      lastChargeDate,
+      lastChargePartial,
+      statusBadge,
+      statusDetail,
+      isCharging,
+    });
+  }, [
+    activeVehicle,
+    appData.charges,
+    activeChargeSession,
+    dashboardStats.avgKwhPer100Km,
+    locale,
+    t,
+  ]);
 
   const handleSaveVehicle = (vehicle: Vehicle, isEdit: boolean) => {
     setAppData((prev) => {

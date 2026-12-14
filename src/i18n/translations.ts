@@ -451,6 +451,18 @@ export interface Translations {
     deleteDriveTitle: string;
     deleteDriveConfirm: string;
   };
+  widget: {
+    noVehicle: string;
+    overallLabel: string;
+    lastChargeLabel: string;
+    noCharges: string;
+    partialPrefix: string;
+    baseLabel: string;
+    chargingBadge: string;
+    idleBadge: string;
+    chargingDetailPrefix: string;
+    idleDetail: string;
+  };
 }
 
 export const TRANSLATIONS: Record<AppLanguage, Translations> = {
@@ -949,6 +961,18 @@ export const TRANSLATIONS: Record<AppLanguage, Translations> = {
       deleteDriveTitle: 'Excluir arquivo do Google Drive?',
       deleteDriveConfirm: 'Excluir do Drive',
     },
+    widget: {
+      noVehicle: 'Nenhum veículo ativo',
+      overallLabel: 'Média geral',
+      lastChargeLabel: 'Última recarga',
+      noCharges: 'Nenhuma recarga',
+      partialPrefix: 'Parcial:',
+      baseLabel: 'Base (1º reg.)',
+      chargingBadge: 'Em recarga',
+      idleBadge: 'Sem recarga',
+      chargingDetailPrefix: 'Recarga em andamento · Início:',
+      idleDetail: 'Nenhuma recarga em andamento',
+    },
   },
   en: {
     nav: {
@@ -1442,6 +1466,18 @@ export const TRANSLATIONS: Record<AppLanguage, Translations> = {
       restoreConfirm: 'Restore data',
       deleteDriveTitle: 'Delete Google Drive file?',
       deleteDriveConfirm: 'Delete from Drive',
+    },
+    widget: {
+      noVehicle: 'No active vehicle',
+      overallLabel: 'Overall avg',
+      lastChargeLabel: 'Last charge',
+      noCharges: 'No charges yet',
+      partialPrefix: 'Partial:',
+      baseLabel: 'Baseline',
+      chargingBadge: 'Charging',
+      idleBadge: 'Idle',
+      chargingDetailPrefix: 'Charging in progress · Start:',
+      idleDetail: 'No charging session active',
     },
   },
   es: {
@@ -1938,6 +1974,18 @@ export const TRANSLATIONS: Record<AppLanguage, Translations> = {
       restoreConfirm: 'Restaurar datos',
       deleteDriveTitle: '¿Eliminar archivo de Google Drive?',
       deleteDriveConfirm: 'Eliminar de Drive',
+    },
+    widget: {
+      noVehicle: 'Sin vehículo activo',
+      overallLabel: 'Promedio general',
+      lastChargeLabel: 'Última carga',
+      noCharges: 'Sin cargas aún',
+      partialPrefix: 'Parcial:',
+      baseLabel: 'Base (1.er reg.)',
+      chargingBadge: 'Cargando',
+      idleBadge: 'Sin carga',
+      chargingDetailPrefix: 'Carga en curso · Inicio:',
+      idleDetail: 'No hay carga en curso',
     },
   },
 };

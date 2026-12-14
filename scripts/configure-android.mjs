@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { setupAndroidWidget } from './setup-android-widget.mjs';
 
 const root = process.cwd();
 const resDir = path.join(root, 'android/app/src/main/res');
@@ -119,6 +120,10 @@ ${voltlogProguardMarker}
 -keep class com.android.billingclient.** { *; }
 -keep class com.google.android.play.core.** { *; }
 -dontwarn com.google.android.play.core.**
+
+# VoltLog Android Home Screen Widget
+-keep class io.github.ricardofjayme.voltlog.VoltLogWidgetProvider { *; }
+-keep class io.github.ricardofjayme.voltlog.VoltLogWidgetPlugin { *; }
 `;
 if (fs.existsSync(proguardPath)) {
   const existingProguard = fs.readFileSync(proguardPath, 'utf8');
@@ -182,6 +187,8 @@ for (const filename of [
     fs.copyFileSync(src, dest);
   }
 }
+
+setupAndroidWidget(root);
 
 console.log(
   `Android configurado: versionCode=${versionCode}, versionName=${versionName}, admobAppId=${admobAppId}`
