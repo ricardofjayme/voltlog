@@ -125,10 +125,12 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.os.Build;
+import android.util.Log;
+import android.view.View;
 import android.widget.RemoteViews;
-import androidx.core.content.ContextCompat;
 
 public class VoltLogWidgetProvider extends AppWidgetProvider {
+    private static final String TAG = "VoltLogWidget";
     public static final String PREFS_NAME = "voltlog_widget_prefs";
     public static final String KEY_VEHICLE_NAME = "vehicleName";
     public static final String KEY_OVERALL_LABEL = "overallLabel";
@@ -164,55 +166,49 @@ public class VoltLogWidgetProvider extends AppWidgetProvider {
         AppWidgetManager appWidgetManager,
         int appWidgetId
     ) {
-        SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+        try {
+            SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
 
-        String vehicleName = prefs.getString(KEY_VEHICLE_NAME, "VoltLog");
-        String overallLabel = prefs.getString(KEY_OVERALL_LABEL, "Média geral");
-        String overallValue = prefs.getString(KEY_OVERALL_VALUE, "—");
-        String lastChargeLabel = prefs.getString(KEY_LAST_CHARGE_LABEL, "Última recarga");
-        String lastChargeDate = prefs.getString(KEY_LAST_CHARGE_DATE, "Nenhuma recarga");
-        String lastChargePartial = prefs.getString(KEY_LAST_CHARGE_PARTIAL, "—");
-        String statusBadge = prefs.getString(KEY_STATUS_BADGE, "Sem recarga");
-        String statusDetail = prefs.getString(KEY_STATUS_DETAIL, "Toque para abrir o VoltLog");
-        boolean isCharging = prefs.getBoolean(KEY_IS_CHARGING, false);
+            String vehicleName = prefs.getString(KEY_VEHICLE_NAME, "VoltLog");
+            String overallLabel = prefs.getString(KEY_OVERALL_LABEL, "Média geral");
+            String overallValue = prefs.getString(KEY_OVERALL_VALUE, "—");
+            String lastChargeLabel = prefs.getString(KEY_LAST_CHARGE_LABEL, "Última recarga");
+            String lastChargeDate = prefs.getString(KEY_LAST_CHARGE_DATE, "Nenhuma recarga");
+            String lastChargePartial = prefs.getString(KEY_LAST_CHARGE_PARTIAL, "—");
+            String statusBadge = prefs.getString(KEY_STATUS_BADGE, "Sem recarga");
+            String statusDetail = prefs.getString(KEY_STATUS_DETAIL, "Toque para abrir o VoltLog");
+            boolean isCharging = prefs.getBoolean(KEY_IS_CHARGING, false);
 
-        RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.voltlog_widget);
-        views.setTextViewText(R.id.widget_vehicle_name, vehicleName);
-        views.setTextViewText(R.id.widget_overall_label, overallLabel);
-        views.setTextViewText(R.id.widget_overall_value, overallValue);
-        views.setTextViewText(R.id.widget_last_charge_label, lastChargeLabel);
-        views.setTextViewText(R.id.widget_last_charge_date, lastChargeDate);
-        views.setTextViewText(R.id.widget_last_charge_partial, lastChargePartial);
-        views.setTextViewText(R.id.widget_status_badge, statusBadge);
-        views.setTextViewText(R.id.widget_status_detail, statusDetail);
+            RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.voltlog_widget);
+            views.setTextViewText(R.id.widget_vehicle_name, vehicleName);
+            views.setTextViewText(R.id.widget_overall_label, overallLabel);
+            views.setTextViewText(R.id.widget_overall_value, overallValue);
+            views.setTextViewText(R.id.widget_last_charge_label, lastChargeLabel);
+            views.setTextViewText(R.id.widget_last_charge_date, lastChargeDate);
+            views.setTextViewText(R.id.widget_last_charge_partial, lastChargePartial);
+            views.setTextViewText(R.id.widget_status_badge_active, statusBadge);
+            views.setTextViewText(R.id.widget_status_badge_idle, statusBadge);
+            views.setViewVisibility(R.id.widget_status_badge_active, isCharging ? View.VISIBLE : View.GONE);
+            views.setViewVisibility(R.id.widget_status_badge_idle, isCharging ? View.GONE : View.VISIBLE);
+            views.setTextViewText(R.id.widget_status_detail, statusDetail);
 
-        views.setInt(
-            R.id.widget_status_badge,
-            "setBackgroundResource",
-            isCharging ? R.drawable.voltlog_widget_badge_active : R.drawable.voltlog_widget_badge_idle
-        );
-        views.setTextColor(
-            R.id.widget_status_badge,
-            ContextCompat.getColor(
-                context,
-                isCharging ? R.color.voltlog_widget_status_active_text : R.color.voltlog_widget_status_idle_text
-            )
-        );
+            Intent launchIntent = new Intent(context, MainActivity.class);
+            launchIntent.setFlags(
+                Intent.FLAG_ACTIVITY_NEW_TASK |
+                Intent.FLAG_ACTIVITY_CLEAR_TOP |
+                Intent.FLAG_ACTIVITY_SINGLE_TOP
+            );
+            int flags = PendingIntent.FLAG_UPDATE_CURRENT;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                flags |= PendingIntent.FLAG_IMMUTABLE;
+            }
+            PendingIntent pendingIntent = PendingIntent.getActivity(context, 0, launchIntent, flags);
+            views.setOnClickPendingIntent(R.id.widget_root, pendingIntent);
 
-        Intent launchIntent = new Intent(context, MainActivity.class);
-        launchIntent.setFlags(
-            Intent.FLAG_ACTIVITY_NEW_TASK |
-            Intent.FLAG_ACTIVITY_CLEAR_TOP |
-            Intent.FLAG_ACTIVITY_SINGLE_TOP
-        );
-        int flags = PendingIntent.FLAG_UPDATE_CURRENT;
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            flags |= PendingIntent.FLAG_IMMUTABLE;
+            appWidgetManager.updateAppWidget(appWidgetId, views);
+        } catch (Throwable t) {
+            Log.e(TAG, "Erro ao atualizar widget VoltLog", t);
         }
-        PendingIntent pendingIntent = PendingIntent.getActivity(context, 0, launchIntent, flags);
-        views.setOnClickPendingIntent(R.id.widget_root, pendingIntent);
-
-        appWidgetManager.updateAppWidget(appWidgetId, views);
     }
 }
 `;
@@ -262,7 +258,7 @@ public class VoltLogWidgetProvider extends AppWidgetProvider {
     'utf8'
   );
 
-  // 5. Write drawables
+  // 5. Write drawables (pure shape drawables only for maximum RemoteViews launcher compatibility)
   const bgDrawable = `<?xml version="1.0" encoding="utf-8"?>
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
     <solid android:color="@color/voltlog_widget_bg" />
@@ -281,6 +277,18 @@ public class VoltLogWidgetProvider extends AppWidgetProvider {
   fs.writeFileSync(
     path.join(resDir, 'drawable/voltlog_widget_card_bg.xml'),
     cardDrawable,
+    'utf8'
+  );
+
+  const logoBgDrawable = `<?xml version="1.0" encoding="utf-8"?>
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="@color/voltlog_widget_accent" />
+    <corners android:radius="6dp" />
+</shape>
+`;
+  fs.writeFileSync(
+    path.join(resDir, 'drawable/voltlog_widget_logo_bg.xml'),
+    logoBgDrawable,
     'utf8'
   );
 
@@ -308,20 +316,9 @@ public class VoltLogWidgetProvider extends AppWidgetProvider {
     'utf8'
   );
 
-  const boltDrawable = `<?xml version="1.0" encoding="utf-8"?>
-<vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="18dp"
-    android:height="18dp"
-    android:viewportWidth="24"
-    android:viewportHeight="24">
-    <path
-        android:fillColor="@color/voltlog_widget_accent"
-        android:pathData="M13,2L3,14h8l-1,8 10,-12h-8l1,-8z" />
-</vector>
-`;
-  fs.writeFileSync(path.join(resDir, 'drawable/voltlog_widget_bolt.xml'), boltDrawable, 'utf8');
+  fs.rmSync(path.join(resDir, 'drawable/voltlog_widget_bolt.xml'), { force: true });
 
-  // 6. Write widget layout (RemoteViews-compatible views only)
+  // 6. Write widget layout (strict @RemoteView-compatible tags only: LinearLayout & TextView)
   const layoutXml = `<?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_root"
@@ -340,11 +337,15 @@ public class VoltLogWidgetProvider extends AppWidgetProvider {
         android:gravity="center_vertical"
         android:orientation="horizontal">
 
-        <ImageView
-            android:layout_width="16dp"
-            android:layout_height="16dp"
-            android:contentDescription="@string/voltlog_widget_name"
-            android:src="@drawable/voltlog_widget_bolt" />
+        <TextView
+            android:layout_width="20dp"
+            android:layout_height="20dp"
+            android:background="@drawable/voltlog_widget_logo_bg"
+            android:gravity="center"
+            android:text="V"
+            android:textColor="#FFFFFF"
+            android:textSize="11sp"
+            android:textStyle="bold" />
 
         <TextView
             android:id="@+id/widget_vehicle_name"
@@ -362,7 +363,25 @@ public class VoltLogWidgetProvider extends AppWidgetProvider {
             android:textStyle="bold" />
 
         <TextView
-            android:id="@+id/widget_status_badge"
+            android:id="@+id/widget_status_badge_active"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:background="@drawable/voltlog_widget_badge_active"
+            android:ellipsize="end"
+            android:fontFamily="sans-serif-medium"
+            android:maxLines="1"
+            android:paddingLeft="8dp"
+            android:paddingTop="3dp"
+            android:paddingRight="8dp"
+            android:paddingBottom="3dp"
+            android:text="Em recarga"
+            android:textColor="@color/voltlog_widget_status_active_text"
+            android:textSize="11sp"
+            android:textStyle="bold"
+            android:visibility="gone" />
+
+        <TextView
+            android:id="@+id/widget_status_badge_idle"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:background="@drawable/voltlog_widget_badge_idle"
@@ -376,7 +395,8 @@ public class VoltLogWidgetProvider extends AppWidgetProvider {
             android:text="Sem recarga"
             android:textColor="@color/voltlog_widget_status_idle_text"
             android:textSize="11sp"
-            android:textStyle="bold" />
+            android:textStyle="bold"
+            android:visibility="visible" />
     </LinearLayout>
 
     <LinearLayout
@@ -423,13 +443,10 @@ public class VoltLogWidgetProvider extends AppWidgetProvider {
                 android:textStyle="bold" />
         </LinearLayout>
 
-        <View
-            android:layout_width="8dp"
-            android:layout_height="1dp" />
-
         <LinearLayout
             android:layout_width="0dp"
             android:layout_height="match_parent"
+            android:layout_marginStart="8dp"
             android:layout_weight="1.25"
             android:background="@drawable/voltlog_widget_card_bg"
             android:gravity="center_vertical"

@@ -18,6 +18,8 @@ import {
   formatDateTime,
   formatNumber,
   roundTo,
+  sanitizeDecimalInput,
+  sanitizeIntegerInput,
 } from '../utils/calculations';
 import { ConfirmDialog } from './ConfirmDialog';
 
@@ -392,12 +394,11 @@ export const TripsView: React.FC<TripsViewProps> = ({
                 </label>
                 <input
                   id="trip-end-odo"
-                  type="number"
+                  type="text"
                   inputMode="decimal"
-                  step="0.1"
-                  min={activeTrip.startOdometerKm}
+                  autoComplete="off"
                   value={endOdometer}
-                  onChange={(e) => setEndOdometer(e.target.value)}
+                  onChange={(e) => setEndOdometer(sanitizeDecimalInput(e.target.value))}
                   placeholder={`${t.trips.minPlaceholder} ${activeTrip.startOdometerKm}`}
                   className={`${inputClass} font-mono-tabular`}
                 />
@@ -412,13 +413,11 @@ export const TripsView: React.FC<TripsViewProps> = ({
                 </label>
                 <input
                   id="trip-end-pct"
-                  type="number"
+                  type="text"
                   inputMode="decimal"
-                  step="0.5"
-                  min="0"
-                  max="100"
+                  autoComplete="off"
                   value={endBattery}
-                  onChange={(e) => setEndBattery(e.target.value)}
+                  onChange={(e) => setEndBattery(sanitizeDecimalInput(e.target.value))}
                   placeholder="25"
                   className={`${inputClass} font-mono-tabular`}
                 />
@@ -545,12 +544,11 @@ export const TripsView: React.FC<TripsViewProps> = ({
                 </label>
                 <input
                   id="trip-start-odo"
-                  type="number"
+                  type="text"
                   inputMode="decimal"
-                  step="0.1"
-                  min="0"
+                  autoComplete="off"
                   value={startOdometer}
-                  onChange={(e) => setStartOdometer(e.target.value)}
+                  onChange={(e) => setStartOdometer(sanitizeDecimalInput(e.target.value))}
                   placeholder="16210"
                   className={`${inputClass} font-mono-tabular`}
                 />
@@ -565,13 +563,11 @@ export const TripsView: React.FC<TripsViewProps> = ({
                 </label>
                 <input
                   id="trip-start-pct"
-                  type="number"
+                  type="text"
                   inputMode="decimal"
-                  step="0.5"
-                  min="0"
-                  max="100"
+                  autoComplete="off"
                   value={startBattery}
-                  onChange={(e) => setStartBattery(e.target.value)}
+                  onChange={(e) => setStartBattery(sanitizeDecimalInput(e.target.value))}
                   placeholder="95"
                   className={`${inputClass} font-mono-tabular`}
                 />
@@ -604,12 +600,12 @@ export const TripsView: React.FC<TripsViewProps> = ({
                 </label>
                 <input
                   id="trip-planned-km"
-                  type="number"
+                  type="text"
                   inputMode="numeric"
-                  step="1"
-                  min="1"
+                  pattern="[0-9]*"
+                  autoComplete="off"
                   value={plannedDistance}
-                  onChange={(e) => setPlannedDistance(e.target.value)}
+                  onChange={(e) => setPlannedDistance(sanitizeIntegerInput(e.target.value))}
                   placeholder="260"
                   className={`${inputClass} font-mono-tabular`}
                 />
@@ -627,13 +623,12 @@ export const TripsView: React.FC<TripsViewProps> = ({
                 </label>
                 <input
                   id="trip-safety-reserve"
-                  type="number"
+                  type="text"
                   inputMode="numeric"
-                  step="1"
-                  min="0"
-                  max="50"
+                  pattern="[0-9]*"
+                  autoComplete="off"
                   value={safetyReserve}
-                  onChange={(e) => setSafetyReserve(e.target.value)}
+                  onChange={(e) => setSafetyReserve(sanitizeIntegerInput(e.target.value))}
                   className={`${inputClass} font-mono-tabular`}
                 />
               </div>

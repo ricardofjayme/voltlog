@@ -8,7 +8,12 @@ import {
   syncRemoteEvCatalog,
 } from '../data/evCatalog';
 import { Vehicle } from '../types/ev';
-import { formatCurrency, formatNumber } from '../utils/calculations';
+import {
+  formatCurrency,
+  formatNumber,
+  sanitizeDecimalInput,
+  sanitizeIntegerInput,
+} from '../utils/calculations';
 import { ConfirmDialog } from './ConfirmDialog';
 
 interface VehicleViewProps {
@@ -389,13 +394,11 @@ export const VehicleView: React.FC<VehicleViewProps> = ({
               </label>
               <input
                 id="vehicle-capacity"
-                type="number"
+                type="text"
                 inputMode="decimal"
-                step="0.1"
-                min="1"
-                max="500"
+                autoComplete="off"
                 value={batteryCapacity}
-                onChange={(e) => setBatteryCapacity(e.target.value)}
+                onChange={(e) => setBatteryCapacity(sanitizeDecimalInput(e.target.value))}
                 placeholder="44.9"
                 className={`${inputClass} font-mono-tabular`}
               />
@@ -432,12 +435,11 @@ export const VehicleView: React.FC<VehicleViewProps> = ({
               </label>
               <input
                 id="vehicle-rate"
-                type="number"
+                type="text"
                 inputMode="decimal"
-                step="0.01"
-                min="0"
+                autoComplete="off"
                 value={energyRate}
-                onChange={(e) => setEnergyRate(e.target.value)}
+                onChange={(e) => setEnergyRate(sanitizeDecimalInput(e.target.value))}
                 placeholder="0.85"
                 className={`${inputClass} font-mono-tabular`}
               />
@@ -455,12 +457,12 @@ export const VehicleView: React.FC<VehicleViewProps> = ({
               </label>
               <input
                 id="vehicle-odometer"
-                type="number"
+                type="text"
                 inputMode="numeric"
-                step="1"
-                min="0"
+                pattern="[0-9]*"
+                autoComplete="off"
                 value={initialOdometer}
-                onChange={(e) => setInitialOdometer(e.target.value)}
+                onChange={(e) => setInitialOdometer(sanitizeIntegerInput(e.target.value))}
                 placeholder="12500"
                 className={`${inputClass} font-mono-tabular`}
               />

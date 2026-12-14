@@ -27,6 +27,27 @@ export function roundTo(value: number, decimals = 2): number {
   return Math.round((value + Number.EPSILON) * factor) / factor;
 }
 
+export function sanitizeDecimalInput(raw: string): string {
+  const cleaned = raw.replace(/[^\d.,]/g, '');
+  let hasSeparator = false;
+  let result = '';
+  for (const ch of cleaned) {
+    if (ch === '.' || ch === ',') {
+      if (!hasSeparator) {
+        result += ch;
+        hasSeparator = true;
+      }
+    } else {
+      result += ch;
+    }
+  }
+  return result;
+}
+
+export function sanitizeIntegerInput(raw: string): string {
+  return raw.replace(/\D/g, '');
+}
+
 export function formatNumber(
   value: number | null | undefined,
   decimals = 2,

@@ -29,6 +29,7 @@ import {
   formatNumber,
   getChargeAvgKwhPer100Km,
   roundTo,
+  sanitizeDecimalInput,
   sortChargesChronologically,
 } from '../utils/calculations';
 import { ConfirmDialog } from './ConfirmDialog';
@@ -876,13 +877,11 @@ export const ChargesView: React.FC<ChargesViewProps> = ({
                 </label>
                 <input
                   id="charge-start-pct"
-                  type="number"
+                  type="text"
                   inputMode="decimal"
-                  step="0.5"
-                  min="0"
-                  max="100"
+                  autoComplete="off"
                   value={startPercent}
-                  onChange={(e) => setStartPercent(e.target.value)}
+                  onChange={(e) => setStartPercent(sanitizeDecimalInput(e.target.value))}
                   placeholder="20"
                   className={`${inputClass} font-mono-tabular`}
                 />
@@ -898,13 +897,11 @@ export const ChargesView: React.FC<ChargesViewProps> = ({
                   </label>
                   <input
                     id="charge-end-pct"
-                    type="number"
+                    type="text"
                     inputMode="decimal"
-                    step="0.5"
-                    min="0"
-                    max="100"
+                    autoComplete="off"
                     value={endPercent}
-                    onChange={(e) => setEndPercent(e.target.value)}
+                    onChange={(e) => setEndPercent(sanitizeDecimalInput(e.target.value))}
                     placeholder="90"
                     className={`${inputClass} font-mono-tabular`}
                   />
@@ -920,12 +917,11 @@ export const ChargesView: React.FC<ChargesViewProps> = ({
                 </label>
                 <input
                   id="charge-odometer"
-                  type="number"
+                  type="text"
                   inputMode="decimal"
-                  step="0.1"
-                  min="0"
+                  autoComplete="off"
                   value={odometerKm}
-                  onChange={(e) => setOdometerKm(e.target.value)}
+                  onChange={(e) => setOdometerKm(sanitizeDecimalInput(e.target.value))}
                   placeholder={
                     referencePreviousCharge
                       ? `> ${referencePreviousCharge.odometerKm}`
@@ -1043,13 +1039,12 @@ export const ChargesView: React.FC<ChargesViewProps> = ({
                       </div>
                       <input
                         id="charge-cost"
-                        type="number"
+                        type="text"
                         inputMode="decimal"
-                        step="0.01"
-                        min="0"
+                        autoComplete="off"
                         disabled={chargeType === 'free'}
                         value={chargeType === 'free' ? '0' : cost}
-                        onChange={(e) => setCost(e.target.value)}
+                        onChange={(e) => setCost(sanitizeDecimalInput(e.target.value))}
                         placeholder="32.50"
                         className={`${inputClass} font-mono-tabular disabled:bg-slate-50 disabled:text-slate-400 dark:disabled:bg-slate-800/50 dark:disabled:text-slate-500`}
                       />
@@ -1483,14 +1478,12 @@ export const ChargesView: React.FC<ChargesViewProps> = ({
                 </label>
                 <input
                   id="finish-charge-end-pct"
-                  type="number"
+                  type="text"
                   inputMode="decimal"
-                  step="0.5"
-                  min={activeChargeSession.startPercent}
-                  max="100"
+                  autoComplete="off"
                   autoFocus
                   value={finishEndPercent}
-                  onChange={(e) => setFinishEndPercent(e.target.value)}
+                  onChange={(e) => setFinishEndPercent(sanitizeDecimalInput(e.target.value))}
                   placeholder="90"
                   className={`${inputClass} font-mono-tabular`}
                 />
@@ -1600,13 +1593,12 @@ export const ChargesView: React.FC<ChargesViewProps> = ({
                         </div>
                         <input
                           id="finish-charge-cost"
-                          type="number"
+                          type="text"
                           inputMode="decimal"
-                          step="0.01"
-                          min="0"
+                          autoComplete="off"
                           disabled={finishChargeType === 'free'}
                           value={finishChargeType === 'free' ? '0' : finishCost}
-                          onChange={(e) => setFinishCost(e.target.value)}
+                          onChange={(e) => setFinishCost(sanitizeDecimalInput(e.target.value))}
                           placeholder="32.50"
                           className={`${inputClass} font-mono-tabular disabled:bg-slate-50 disabled:text-slate-400 dark:disabled:bg-slate-800/50 dark:disabled:text-slate-500`}
                         />
