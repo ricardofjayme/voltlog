@@ -32,12 +32,13 @@
         { "model": "Dolphin Mini", "batteryCapacityKwh": 38.0, "note": "38 kWh Blade" },
         { "model": "Dolphin GS", "batteryCapacityKwh": 44.9, "note": "44,9 kWh Blade" },
         { "model": "Dolphin Plus", "batteryCapacityKwh": 60.5, "note": "60,5 kWh Blade" },
+        { "model": "Dolphin SE", "batteryCapacityKwh": 45.12, "note": "45,12 kWh Blade" },
         { "model": "Yuan Pro", "batteryCapacityKwh": 45.1, "note": "45,1 kWh Blade" },
         { "model": "Yuan Plus", "batteryCapacityKwh": 60.5, "note": "60,5 kWh Blade" },
         { "model": "Seal", "batteryCapacityKwh": 82.5, "note": "82,5 kWh Blade" },
         { "model": "Sealion 7", "batteryCapacityKwh": 82.5, "note": "82,5 kWh Blade" },
         { "model": "Han EV", "batteryCapacityKwh": 85.4, "note": "85,4 kWh Blade" },
-        { "model": "Tan EV", "batteryCapacityKwh": 108.8, "note": "108,8 kWh Blade" }
+        { "model": "Tan EV", "batteryCapacityKwh": 108.8, "note": "108,8 kWh Blade" } 
       ]
     },
     {
