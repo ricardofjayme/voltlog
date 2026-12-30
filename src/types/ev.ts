@@ -99,6 +99,8 @@ export interface DashboardStats {
   avgKwhPerKm: number | null;
   avgKwhPer100Km: number | null;
   avgKmPerKwh: number | null;
+  kmPerPercent: number | null;
+  estimatedRangeKm: number | null;
   avgMonthlyConsumedKwh: number;
   totalConsumedKwh: number;
   totalAddedKwh: number;
@@ -133,6 +135,14 @@ export interface RangeBucketStat {
 
 export type ConfidenceLevel = 'insufficient' | 'low' | 'medium' | 'high';
 
+export interface ChargeEventSummary {
+  timestamp: string;
+  startPercent: number;
+  endPercent: number;
+  chargeType?: ChargeType;
+  daysAgo: number;
+}
+
 export interface InsightsSummary {
   generalRangeKm: number | null;
   safeGeneralRangeKm: number | null;
@@ -147,6 +157,14 @@ export interface InsightsSummary {
   tripAvgKwhPer100Km: number | null;
   bestTrip: { title: string; kwhPer100Km: number; distanceKm: number } | null;
   highestTrip: { title: string; kwhPer100Km: number; distanceKm: number } | null;
+  totalChargesCount: number;
+  monthsTrackedCount: number;
+  avgChargesPerMonth: number | null;
+  avgChargePercentAdded: number | null;
+  avgChargeStartPercent: number | null;
+  avgChargeEndPercent: number | null;
+  lastBmsCalibrationCharge: ChargeEventSummary | null;
+  lastFullCharge100: ChargeEventSummary | null;
 }
 
 export interface TripPlanPrediction {

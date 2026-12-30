@@ -1,6 +1,8 @@
 import React, { useEffect } from 'react';
 import {
   ArrowRight,
+  BatteryCharging,
+  CalendarClock,
   Compass,
   Info,
   Plus,
@@ -15,7 +17,7 @@ import {
   showInsightsNativeBanner,
 } from '../services/monetization';
 import { InsightsSummary, Vehicle } from '../types/ev';
-import { formatNumber } from '../utils/calculations';
+import { formatNumber, formatShortDate } from '../utils/calculations';
 
 interface InsightsViewProps {
   activeVehicle: Vehicle | undefined;
@@ -296,6 +298,170 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
           </div>
         )}
       </section>
+
+      {/* Charging Habits & BMS Calibration */}
+      {insights.totalChargesCount > 0 && (() => {
+        const formatElapsed = (days: number): string => {
+          if (days <= 0) return t.insights.elapsedToday;
+          if (days === 1) return t.insights.elapsedYesterday;
+          if (days < 46) {
+            return t.insights.elapsedDaysAgo.replace('{n}', String(days));
+          }
+          if (days < 365) {
+            const months = Math.max(1, Math.round(days / 30.4));
+            return t.insights.elapsedMonthsAgo
+              .replace('{m}', String(months))
+              .replace('{n}', String(days));
+          }
+          const years = Math.max(1, Math.round(days / 365));
+          return t.insights.elapsedYearsAgo
+            .replace('{y}', String(years))
+            .replace('{n}', String(days));
+        };
+
+        const bmsCharge = insights.lastBmsCalibrationCharge;
+        const full100 = insights.lastFullCharge100;
+        const bmsIsUpToDate = bmsCharge !== null && bmsCharge.daysAgo <= 180;
+
+        return (
+          <section
+            className={`min-w-0 rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 ${sectionPad}`}
+          >
+            <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
+              {t.insights.habitsSectionTitle}
+            </h2>
+
+            <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
+              {/* Charging Frequency & Average % Added */}
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div className="flex flex-col justify-center rounded-lg border border-slate-200 bg-slate-50/60 p-4 dark:border-slate-800 dark:bg-slate-800/50">
+                  <div className="flex items-center gap-1.5 text-xs font-medium text-slate-500 dark:text-slate-400">
+                    <CalendarClock className="h-3.5 w-3.5 shrink-0" />
+                    <span>{t.insights.avgChargesPerMonthLabel}</span>
+                  </div>
+                  <p className="mt-2 font-mono-tabular text-2xl font-semibold text-slate-900 dark:text-slate-100">
+                    {insights.avgChargesPerMonth !== null
+                      ? formatNumber(insights.avgChargesPerMonth, 1, locale)
+                      : '—'}
+                    <span className="ml-1.5 text-xs font-normal text-slate-500 dark:text-slate-400">
+                      {t.insights.chargesPerMonthUnit}
+                    </span>
+                  </p>
+                  <p className="mt-1.5 font-mono-tabular text-xs text-slate-500 dark:text-slate-400">
+                    {insights.totalChargesCount} {t.insights.chargesAcrossMonths}{' '}
+                    {insights.monthsTrackedCount} {t.insights.monthsUnit}
+                  </p>
+                </div>
+
+                <div className="flex flex-col justify-center rounded-lg border border-slate-200 bg-slate-50/60 p-4 dark:border-slate-800 dark:bg-slate-800/50">
+                  <div className="flex items-center gap-1.5 text-xs font-medium text-slate-500 dark:text-slate-400">
+                    <BatteryCharging className="h-3.5 w-3.5 shrink-0" />
+                    <span>{t.insights.avgPctPerChargeLabel}</span>
+                  </div>
+                  <p className="mt-2 font-mono-tabular text-2xl font-semibold text-slate-900 dark:text-slate-100">
+                    {insights.avgChargePercentAdded !== null
+                      ? `+${formatNumber(insights.avgChargePercentAdded, 1, locale)}%`
+                      : '—'}
+                  </p>
+                  <p className="mt-1.5 font-mono-tabular text-xs text-slate-500 dark:text-slate-400">
+                    {insights.avgChargeStartPercent !== null &&
+                    insights.avgChargeEndPercent !== null
+                      ? `${t.insights.avgRangeLabel} ${formatNumber(insights.avgChargeStartPercent, 0, locale)}% → ${formatNumber(insights.avgChargeEndPercent, 0, locale)}%`
+                      : t.common.noData}
+                  </p>
+                </div>
+              </div>
+
+              {/* BMS Calibration Block */}
+              <div className="rounded-lg border border-slate-200 bg-slate-50/60 p-4 dark:border-slate-800 dark:bg-slate-800/50">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <h3 className="text-xs font-semibold text-slate-900 dark:text-slate-100">
+                      {t.insights.bmsTitle}
+                    </h3>
+                    <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+                      {t.insights.bmsSubtitle}
+                    </p>
+                  </div>
+                  <span
+                    className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium ${
+                      bmsCharge === null
+                        ? 'bg-slate-200/80 text-slate-600 dark:bg-slate-700 dark:text-slate-300'
+                        : bmsIsUpToDate
+                        ? 'bg-[var(--accent-soft-bg)] text-[var(--accent-text)] border border-[var(--accent-soft-border)]'
+                        : 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300'
+                    }`}
+                  >
+                    {bmsCharge === null
+                      ? t.insights.bmsStatusPending
+                      : bmsIsUpToDate
+                      ? t.insights.bmsStatusOk
+                      : t.insights.bmsStatusDue}
+                  </span>
+                </div>
+
+                <div className="mt-3 space-y-2 border-t border-slate-200/70 pt-3 dark:border-slate-700/70">
+                  <div>
+                    <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                      {t.insights.bmsLastFullCycleLabel}
+                    </p>
+                    {bmsCharge ? (
+                      <div className="mt-0.5 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                        <span className="font-mono-tabular text-sm font-semibold text-slate-900 dark:text-slate-100">
+                          {formatShortDate(bmsCharge.timestamp, locale)}
+                        </span>
+                        <span className="text-xs font-medium text-[var(--accent-text)]">
+                          {formatElapsed(bmsCharge.daysAgo)}
+                        </span>
+                        <span className="font-mono-tabular text-[11px] text-slate-500 dark:text-slate-400">
+                          {bmsCharge.startPercent}% → {bmsCharge.endPercent}%
+                          {bmsCharge.chargeType && (
+                            <> · {t.chargeTypes[bmsCharge.chargeType]}</>
+                          )}
+                          {bmsCharge.chargeType === 'dc_fast' && (
+                            <> ({t.insights.bmsAcRecommended})</>
+                          )}
+                        </span>
+                      </div>
+                    ) : (
+                      <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-300">
+                        {t.insights.bmsNoneYet}
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+                    <span className="font-medium">{t.insights.bmsLast100Label}:</span>
+                    {full100 ? (
+                      <>
+                        <span className="font-mono-tabular font-medium text-slate-700 dark:text-slate-300">
+                          {formatShortDate(full100.timestamp, locale)}
+                        </span>
+                        <span>· {formatElapsed(full100.daysAgo)}</span>
+                        <span className="font-mono-tabular">
+                          ({full100.startPercent}% → {full100.endPercent}%)
+                        </span>
+                      </>
+                    ) : (
+                      <span>{t.insights.bmsNo100Yet}</span>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="mt-4 flex items-start gap-2.5 rounded-lg border border-slate-200 bg-slate-50/70 px-3.5 py-3 text-xs leading-relaxed text-slate-600 dark:border-slate-800 dark:bg-slate-800/40 dark:text-slate-400">
+              <Info className="mt-0.5 h-4 w-4 shrink-0 text-slate-400 dark:text-slate-500" />
+              <p>
+                <strong className="text-slate-800 dark:text-slate-200">
+                  {t.insights.bmsNoteStrong}
+                </strong>{' '}
+                {t.insights.bmsNoteBody}
+              </p>
+            </div>
+          </section>
+        );
+      })()}
 
       {/* Single non-intrusive Insights Ad Slot + One-time Remove Ads CTA (hidden for Pro or offline) */}
       {!isPro && isOnline && (

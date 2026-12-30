@@ -227,19 +227,31 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       <section aria-label="Main stats" className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <div className={`rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 ${cardPad}`}>
           <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
-            {t.dashboard.avgKwhPerKm}
+            {t.dashboard.avgKmPerKwh}
           </p>
           <p className="mt-2 font-mono-tabular text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">
-            {stats.avgKwhPerKm !== null ? `${formatNumber(stats.avgKwhPerKm, 3, locale)}` : '—'}
+            {stats.avgKmPerKwh !== null ? `${formatNumber(stats.avgKmPerKwh, 2, locale)}` : '—'}
             <span className="ml-1.5 text-sm font-normal text-slate-500 dark:text-slate-400">
-              kWh/km
+              km/kWh
             </span>
           </p>
-          <p className="mt-2 font-mono-tabular text-xs text-slate-500 dark:text-slate-400">
-            {stats.avgKmPerKwh !== null
-              ? `${t.dashboard.equivKmPerKwh} ${formatNumber(stats.avgKmPerKwh, 2, locale)} km/kWh`
-              : t.dashboard.awaitingData}
-          </p>
+          {stats.kmPerPercent !== null && stats.estimatedRangeKm !== null ? (
+            <div className="mt-2 space-y-0.5 font-mono-tabular text-xs text-slate-500 dark:text-slate-400">
+              <p>
+                {formatNumber(stats.kmPerPercent, 2, locale)} {t.dashboard.kmPerPercent}
+              </p>
+              <p>
+                {t.dashboard.estRange100}{' '}
+                <span className="font-medium text-slate-700 dark:text-slate-300">
+                  {formatNumber(stats.estimatedRangeKm, 0, locale)} km
+                </span>
+              </p>
+            </div>
+          ) : (
+            <p className="mt-2 font-mono-tabular text-xs text-slate-500 dark:text-slate-400">
+              {t.dashboard.awaitingData}
+            </p>
+          )}
         </div>
 
         <div className={`rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 ${cardPad}`}>

@@ -1,4 +1,5 @@
 import {
+  ChargeEventSummary,
   ChargeLog,
   ChargeType,
   ConfidenceLevel,
@@ -408,6 +409,24 @@ export function computeDashboardStats(
     effectiveConsumedForAvg > 0
       ? roundTo(effectiveDistanceForAvg / effectiveConsumedForAvg, 2)
       : null;
+  const hasBatteryAndEfficiency =
+    Boolean(vehicle && vehicle.batteryCapacityKwh > 0) &&
+    effectiveConsumedForAvg > 0 &&
+    effectiveDistanceForAvg > 0;
+  const kmPerPercent = hasBatteryAndEfficiency && vehicle
+    ? roundTo(
+        (vehicle.batteryCapacityKwh / 100) *
+          (effectiveDistanceForAvg / effectiveConsumedForAvg),
+        2
+      )
+    : null;
+  const estimatedRangeKm = hasBatteryAndEfficiency && vehicle
+    ? roundTo(
+        vehicle.batteryCapacityKwh *
+          (effectiveDistanceForAvg / effectiveConsumedForAvg),
+        0
+      )
+    : null;
 
   const totalAddedKwh = roundTo(
     charges.reduce((sum, c) => sum + c.kwhAdded, 0),
@@ -530,6 +549,8 @@ export function computeDashboardStats(
     avgKwhPerKm,
     avgKwhPer100Km,
     avgKmPerKwh,
+    kmPerPercent,
+    estimatedRangeKm,
     avgMonthlyConsumedKwh,
     totalConsumedKwh,
     totalAddedKwh,
@@ -652,6 +673,23 @@ function getBucketDefinitions(language: AppLanguage): Array<{
   ];
 }
 
+function calcDaysAgo(iso: string): number {
+  const then = new Date(iso);
+  if (Number.isNaN(then.getTime())) return 0;
+  const now = new Date();
+  const thenDay = new Date(
+    then.getFullYear(),
+    then.getMonth(),
+    then.getDate()
+  ).getTime();
+  const nowDay = new Date(
+    now.getFullYear(),
+    now.getMonth(),
+    now.getDate()
+  ).getTime();
+  return Math.max(0, Math.round((nowDay - thenDay) / 86400000));
+}
+
 export function computeInsightsSummary(
   vehicle: Vehicle | undefined,
   allCharges: ChargeLog[],
@@ -673,6 +711,14 @@ export function computeInsightsSummary(
       tripAvgKwhPer100Km: null,
       bestTrip: null,
       highestTrip: null,
+      totalChargesCount: 0,
+      monthsTrackedCount: 0,
+      avgChargesPerMonth: null,
+      avgChargePercentAdded: null,
+      avgChargeStartPercent: null,
+      avgChargeEndPercent: null,
+      lastBmsCalibrationCharge: null,
+      lastFullCharge100: null,
     };
   }
 
@@ -857,6 +903,68 @@ export function computeInsightsSummary(
       ? roundTo((totalTripsConsumed / totalTripsDistance) * 100, 1)
       : null;
 
+  let monthsTrackedCount = 0;
+  let avgChargesPerMonth: number | null = null;
+  let avgChargePercentAdded: number | null = null;
+  let avgChargeStartPercent: number | null = null;
+  let avgChargeEndPercent: number | null = null;
+  let lastBmsCalibrationCharge: ChargeEventSummary | null = null;
+  let lastFullCharge100: ChargeEventSummary | null = null;
+
+  if (charges.length > 0) {
+    const firstDate = new Date(charges[0].timestamp);
+    const lastDate = new Date(charges[charges.length - 1].timestamp);
+    const now = new Date();
+    const endDate = now.getTime() > lastDate.getTime() ? now : lastDate;
+
+    if (!Number.isNaN(firstDate.getTime()) && !Number.isNaN(endDate.getTime())) {
+      const monthDiff =
+        (endDate.getFullYear() - firstDate.getFullYear()) * 12 +
+        (endDate.getMonth() - firstDate.getMonth()) +
+        1;
+      monthsTrackedCount = Math.max(1, monthDiff);
+    } else {
+      monthsTrackedCount = 1;
+    }
+    avgChargesPerMonth = roundTo(charges.length / monthsTrackedCount, 1);
+
+    const positiveCharges = charges.filter((c) => c.endPercent > c.startPercent);
+    if (positiveCharges.length > 0) {
+      const sumAdded = positiveCharges.reduce(
+        (sum, c) => sum + (c.endPercent - c.startPercent),
+        0
+      );
+      const sumStart = positiveCharges.reduce((sum, c) => sum + c.startPercent, 0);
+      const sumEnd = positiveCharges.reduce((sum, c) => sum + c.endPercent, 0);
+      avgChargePercentAdded = roundTo(sumAdded / positiveCharges.length, 1);
+      avgChargeStartPercent = roundTo(sumStart / positiveCharges.length, 0);
+      avgChargeEndPercent = roundTo(sumEnd / positiveCharges.length, 0);
+    }
+
+    for (let i = charges.length - 1; i >= 0; i--) {
+      const c = charges[i];
+      if (!lastFullCharge100 && c.endPercent >= 100) {
+        lastFullCharge100 = {
+          timestamp: c.timestamp,
+          startPercent: c.startPercent,
+          endPercent: c.endPercent,
+          chargeType: c.chargeType,
+          daysAgo: calcDaysAgo(c.timestamp),
+        };
+      }
+      if (!lastBmsCalibrationCharge && c.startPercent < 10 && c.endPercent >= 100) {
+        lastBmsCalibrationCharge = {
+          timestamp: c.timestamp,
+          startPercent: c.startPercent,
+          endPercent: c.endPercent,
+          chargeType: c.chargeType,
+          daysAgo: calcDaysAgo(c.timestamp),
+        };
+      }
+      if (lastFullCharge100 && lastBmsCalibrationCharge) break;
+    }
+  }
+
   const totalBasis = validChargesCount + validTripsCount;
   const { level, label } = getConfidence(totalBasis, language);
 
@@ -877,6 +985,14 @@ export function computeInsightsSummary(
       bestTrip && highestTrip && bestTrip.title !== highestTrip.title
         ? highestTrip
         : null,
+    totalChargesCount: charges.length,
+    monthsTrackedCount,
+    avgChargesPerMonth,
+    avgChargePercentAdded,
+    avgChargeStartPercent,
+    avgChargeEndPercent,
+    lastBmsCalibrationCharge,
+    lastFullCharge100,
   };
 }
 

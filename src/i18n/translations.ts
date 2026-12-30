@@ -127,7 +127,10 @@ export interface Translations {
     finishChargeBtn: string;
     openChargeBtn: string;
     avgKwhPerKm: string;
+    avgKmPerKwh: string;
     equivKmPerKwh: string;
+    kmPerPercent: string;
+    estRange100: string;
     awaitingData: string;
     kwhPer100Km: string;
     avgCostPer100Km: string;
@@ -398,6 +401,30 @@ export interface Translations {
     noTripsInBucket: string;
     disclaimerStrong: string;
     disclaimerBody: string;
+    habitsSectionTitle: string;
+    avgChargesPerMonthLabel: string;
+    chargesPerMonthUnit: string;
+    chargesAcrossMonths: string;
+    monthsUnit: string;
+    avgPctPerChargeLabel: string;
+    avgRangeLabel: string;
+    bmsTitle: string;
+    bmsSubtitle: string;
+    bmsLastFullCycleLabel: string;
+    bmsNoneYet: string;
+    bmsLast100Label: string;
+    bmsNo100Yet: string;
+    bmsAcRecommended: string;
+    bmsNoteStrong: string;
+    bmsNoteBody: string;
+    bmsStatusOk: string;
+    bmsStatusDue: string;
+    bmsStatusPending: string;
+    elapsedToday: string;
+    elapsedYesterday: string;
+    elapsedDaysAgo: string;
+    elapsedMonthsAgo: string;
+    elapsedYearsAgo: string;
   };
   backup: {
     localTitle: string;
@@ -602,7 +629,10 @@ export const TRANSLATIONS: Record<AppLanguage, Translations> = {
       finishChargeBtn: 'Encerrar recarga',
       openChargeBtn: 'Abrir recarga',
       avgKwhPerKm: 'Média de kW por KM',
+      avgKmPerKwh: 'KM rodados / kWh',
       equivKmPerKwh: 'Equivale a',
+      kmPerPercent: 'km a cada 1%',
+      estRange100: 'Autonomia (100%):',
       awaitingData: 'Aguardando 2ª recarga ou viagem',
       kwhPer100Km: 'kW a cada 100 KM',
       avgCostPer100Km: 'Custo médio:',
@@ -901,6 +931,31 @@ export const TRANSLATIONS: Record<AppLanguage, Translations> = {
       disclaimerStrong: 'Nota sobre precisão:',
       disclaimerBody:
         'estes cálculos rodam 100% localmente a partir do seu histórico e ficam mais precisos conforme novas recargas e viagens são registradas. São apenas estimativas de apoio e não garantem a autonomia real, pois velocidade, subidas, clima, ar-condicionado e peso transportado alteram o consumo.',
+      habitsSectionTitle: 'Hábitos de recarga e calibração do BMS',
+      avgChargesPerMonthLabel: 'Média de recargas / mês',
+      chargesPerMonthUnit: 'recargas/mês',
+      chargesAcrossMonths: 'recarga(s) em',
+      monthsUnit: 'mês(es)',
+      avgPctPerChargeLabel: 'Média por recarga',
+      avgRangeLabel: 'Faixa média:',
+      bmsTitle: 'Calibração do BMS',
+      bmsSubtitle: 'Ciclo completo ininterrupto abaixo de 10% até 100%',
+      bmsLastFullCycleLabel: 'Último ciclo (< 10% → 100%)',
+      bmsNoneYet: 'Nenhum ciclo abaixo de 10% até 100% registrado ainda.',
+      bmsLast100Label: 'Última recarga até 100%',
+      bmsNo100Yet: 'Nenhuma recarga até 100% registrada.',
+      bmsAcRecommended: 'Ideal: carga AC lenta',
+      bmsNoteStrong: 'Por que < 10%?',
+      bmsNoteBody:
+        'Fabricantes de baterias LFP (como a BYD) costumam recomendar descer abaixo de 10% e carregar ininterruptamente até 100% em AC a cada 3 a 6 meses (além de cargas periódicas até 100% para balanceamento). Baterias NMC geralmente não exigem descargas profundas e se calibram naturalmente.',
+      bmsStatusOk: 'Em dia',
+      bmsStatusDue: 'Mais de 6 meses',
+      bmsStatusPending: 'Pendente',
+      elapsedToday: 'Hoje',
+      elapsedYesterday: 'Ontem (há 1 dia)',
+      elapsedDaysAgo: 'Há {n} dias',
+      elapsedMonthsAgo: 'Há ~{m} meses ({n} dias)',
+      elapsedYearsAgo: 'Há ~{y} ano(s) ({n} dias)',
     },
     backup: {
       localTitle: 'Exportar e importar localmente',
@@ -1110,7 +1165,10 @@ export const TRANSLATIONS: Record<AppLanguage, Translations> = {
       finishChargeBtn: 'Finish charge',
       openChargeBtn: 'Open charge',
       avgKwhPerKm: 'Avg kWh per KM',
+      avgKmPerKwh: 'KM driven / kWh',
       equivKmPerKwh: 'Equivalent to',
+      kmPerPercent: 'km per 1%',
+      estRange100: 'Range (100%):',
       awaitingData: 'Waiting for 2nd charge or trip',
       kwhPer100Km: 'kWh per 100 KM',
       avgCostPer100Km: 'Avg cost:',
@@ -1407,6 +1465,31 @@ export const TRANSLATIONS: Record<AppLanguage, Translations> = {
       disclaimerStrong: 'Accuracy note:',
       disclaimerBody:
         'these calculations run 100% locally from your history and become more accurate as more charges and trips are logged. They are planning estimates only and do not guarantee actual range, as speed, elevation, weather, A/C, and payload affect consumption.',
+      habitsSectionTitle: 'Charging habits & BMS calibration',
+      avgChargesPerMonthLabel: 'Avg charges / month',
+      chargesPerMonthUnit: 'charges/mo',
+      chargesAcrossMonths: 'charge(s) over',
+      monthsUnit: 'month(s)',
+      avgPctPerChargeLabel: 'Avg added per charge',
+      avgRangeLabel: 'Avg range:',
+      bmsTitle: 'BMS calibration',
+      bmsSubtitle: 'Uninterrupted full cycle from below 10% to 100%',
+      bmsLastFullCycleLabel: 'Last full cycle (< 10% → 100%)',
+      bmsNoneYet: 'No uninterrupted cycle from below 10% to 100% logged yet.',
+      bmsLast100Label: 'Last charge to 100%',
+      bmsNo100Yet: 'No charge to 100% logged yet.',
+      bmsAcRecommended: 'Ideal: slow AC charge',
+      bmsNoteStrong: 'Why < 10%?',
+      bmsNoteBody:
+        'LFP EV manufacturers (such as BYD) typically recommend dropping below 10% and charging uninterrupted to 100% on AC every 3–6 months (plus periodic 100% AC top-balancing). NMC batteries generally do not need deep discharges and self-calibrate naturally.',
+      bmsStatusOk: 'Up to date',
+      bmsStatusDue: 'Over 6 months',
+      bmsStatusPending: 'Pending',
+      elapsedToday: 'Today',
+      elapsedYesterday: 'Yesterday (1 day ago)',
+      elapsedDaysAgo: '{n} days ago',
+      elapsedMonthsAgo: '~{m} mo ago ({n} days)',
+      elapsedYearsAgo: '~{y} yr ago ({n} days)',
     },
     backup: {
       localTitle: 'Local export & import',
@@ -1616,7 +1699,10 @@ export const TRANSLATIONS: Record<AppLanguage, Translations> = {
       finishChargeBtn: 'Finalizar carga',
       openChargeBtn: 'Ver carga',
       avgKwhPerKm: 'Promedio kWh por KM',
+      avgKmPerKwh: 'KM recorridos / kWh',
       equivKmPerKwh: 'Equivale a',
+      kmPerPercent: 'km por cada 1%',
+      estRange100: 'Autonomía (100%):',
       awaitingData: 'Esperando 2ª carga o viaje',
       kwhPer100Km: 'kWh cada 100 KM',
       avgCostPer100Km: 'Costo medio:',
@@ -1915,6 +2001,31 @@ export const TRANSLATIONS: Record<AppLanguage, Translations> = {
       disclaimerStrong: 'Nota sobre precisión:',
       disclaimerBody:
         'estos cálculos se ejecutan 100% localmente según tu historial y mejoran con más cargas y viajes registrados. Son solo estimaciones de apoyo y no garantizan la autonomía real, ya que velocidad, desniveles, clima, aire acondicionado y carga influyen en el consumo.',
+      habitsSectionTitle: 'Hábitos de carga y calibración del BMS',
+      avgChargesPerMonthLabel: 'Promedio de cargas / mes',
+      chargesPerMonthUnit: 'cargas/mes',
+      chargesAcrossMonths: 'carga(s) en',
+      monthsUnit: 'mes(es)',
+      avgPctPerChargeLabel: 'Promedio por carga',
+      avgRangeLabel: 'Rango medio:',
+      bmsTitle: 'Calibración del BMS',
+      bmsSubtitle: 'Ciclo completo ininterrumpido por debajo del 10% hasta el 100%',
+      bmsLastFullCycleLabel: 'Último ciclo (< 10% → 100%)',
+      bmsNoneYet: 'Aún no hay ningún ciclo por debajo del 10% hasta el 100%.',
+      bmsLast100Label: 'Última carga al 100%',
+      bmsNo100Yet: 'Aún no hay cargas al 100% registradas.',
+      bmsAcRecommended: 'Ideal: carga AC lenta',
+      bmsNoteStrong: '¿Por qué < 10%?',
+      bmsNoteBody:
+        'Los fabricantes de baterías LFP (como BYD) suelen recomendar bajar del 10% y cargar de forma continua al 100% en AC cada 3 a 6 meses (además de cargas periódicas al 100% para balanceo). Las baterías NMC generalmente no requieren descargas profundas.',
+      bmsStatusOk: 'Al día',
+      bmsStatusDue: 'Más de 6 meses',
+      bmsStatusPending: 'Pendiente',
+      elapsedToday: 'Hoy',
+      elapsedYesterday: 'Ayer (hace 1 día)',
+      elapsedDaysAgo: 'Hace {n} días',
+      elapsedMonthsAgo: 'Hace ~{m} meses ({n} días)',
+      elapsedYearsAgo: 'Hace ~{y} año(s) ({n} días)',
     },
     backup: {
       localTitle: 'Exportar e importar localmente',
